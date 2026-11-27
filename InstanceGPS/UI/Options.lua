@@ -111,7 +111,7 @@ O.PAGES = {
 			Section("Show"),
 			Check("Navigation Arrow", "Points along the route to the next boss.", "arrow"),
 			Indent(Check("Patrol Warnings",
-				"Under the arrow, names the patrols whose path crosses the route where you are, so you can wait for them to pass.",
+				"Names patrols that cross the route where you are, under the arrow.",
 				"patrols", nil, On("arrow"))),
 			Section("Size"),
 			Slider("Arrow Size", "How big the arrow and its lines are.", "arrowScale", 50, 200, 5, Percent, On("arrow"), 100),
@@ -124,10 +124,10 @@ O.PAGES = {
 			Check("Route on the Dungeon Map", "Draws the route and numbered bosses on the world map.", "mapOverlay"),
 			Section("Routes"),
 			Check("Hard-Mode Routes",
-				"Where a hard mode changes the way through an instance, follow it: in The Obsidian Sanctum, go straight to Sartharion and leave the drakes up.",
+				"Follows a hard mode's route where it differs, such as Sartharion with the drakes left up.",
 				"hardModes", HardModesChanged),
 			Check("Quest Objectives on the Route",
-				"With QuestGPS loaded, the arrow also leads to your quests' objectives and turn-ins here, on the way to the next boss.",
+				"With QuestGPS loaded, the arrow also leads to quest objectives and turn-ins on the way.",
 				"questStops", function() DN:UpdateQuestStops() Apply() end, QuestGPSLoaded),
 		},
 	},
@@ -139,14 +139,14 @@ O.PAGES = {
 				"pathMinimap"),
 			Section("HUD"),
 			Check("Path HUD Around the Character",
-				"A see-through radar in the middle of the screen with the path under your feet, turned to the way you face.",
+				"A see-through radar mid-screen with the path around you, turned to the way you face.",
 				"pathHud"),
 			Indent(Check("Hide the HUD in Combat", nil, "hudHideCombat", nil, On("pathHud"))),
 			Indent(Slider("HUD Size", "How wide the HUD is.", "hudSize", 160, 500, 10, Pixels, On("pathHud"))),
 			Indent(Slider("HUD Range", "How far around you the HUD shows the path.", "hudRange", 15, 100, 5, Yards,
 				On("pathHud"))),
 			Indent(Slider("HUD Opacity", "How solid the HUD is.", "hudAlpha", 10, 100, 5, Percent, On("pathHud"), 100)),
-			Indent(Slider("HUD Height", "How far above or below the middle of the screen the HUD sits.", "hudOffset",
+			Indent(Slider("HUD Height", "Moves the HUD up or down from the middle of the screen.", "hudOffset",
 				-250, 250, 5, nil, On("pathHud"))),
 			Section("3D View"),
 			Check("3D Path View",
@@ -161,10 +161,10 @@ O.PAGES = {
 			Section("Show"),
 			Check("Boss Tracker", "Bosses, kills and the run timer.", "tracker"),
 			Indent(Check("Also Hide It Where Navigation Is Off",
-				"In the instances unticked on the Instances page, the tracker goes too.", "offHidesTracker",
+				"Hides the tracker in instances turned off on the Instances page.", "offHidesTracker",
 				function() DN:NavChanged() end, On("tracker"))),
 			Check("Use QuestGPS's Tracker",
-				"With QuestGPS loaded and its tracker on, the boss tracker gives way to a card at the top of QuestGPS's: where the arrow leads, how far, and the run's progress.",
+				"With QuestGPS's tracker on, shows the next boss and run progress as a card at its top instead.",
 				"questTracker", function()
 					Apply()
 					DN:RefreshQuestCard(true)
@@ -190,7 +190,7 @@ O.PAGES = {
 			},
 			{
 				kind = "dropdown", label = "Window Size",
-				tip = "How big InstanceGPS's windows and menus are, for large screens or bigger text. The tracker has its own size.",
+				tip = "How big InstanceGPS's windows and menus are. The tracker has its own size.",
 				choices = function()
 					local list = {}
 					for _, scale in ipairs(DN.WINDOW_SCALES) do
@@ -204,7 +204,7 @@ O.PAGES = {
 			},
 			{
 				kind = "check", label = "Snap to Screen Pixels",
-				tip = "Scales InstanceGPS's windows so their edges and thin lines land on whole screen pixels, sharp at any UI scale.",
+				tip = "Keeps window edges and thin lines sharp at any UI scale.",
 				get = function() return DN.db.pixelScale end,
 				set = function(v) DN.SetPixelScale(v) end,
 				reset = function() DN.SetPixelScale(true) end,
@@ -508,8 +508,8 @@ local function InstancesPage(def)
 	note:SetPoint("TOPLEFT", 0, page.top)
 	note:SetWidth(W - NAV_W - 2 * S.PAD)
 	note:SetJustifyH("LEFT")
-	note:SetText("Navigation (the arrow, path views, route on the map and hints) works in the instances ticked here. "
-		.. "In the others the boss tracker still runs.")
+	note:SetText("Navigation (arrow, path views, map route and hints) works in the instances ticked here. "
+		.. "The boss tracker still runs in the rest.")
 	local items = InstanceItems()
 	local all = {}
 	for _, item in ipairs(items) do
