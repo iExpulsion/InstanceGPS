@@ -336,6 +336,33 @@ class NavMesh:
                 self.wall_poly.append(me)
         return len(p.links)
 
+    def drops(self, max_drop, min_drop=2.0, keep=None):
+        """Ledges: (poly, edge middle, landing poly, landing point), Recast coords, for each open edge of a layer
+        (walls holds walls and drop-offs alike) with ground min_drop..max_drop below just past it (the highest
+        such). keep: only polys in it, both ends."""
+        P = self.polys
+        for (a, c), poly in zip(self.walls, self.wall_poly):
+            if keep is not None and poly not in keep:
+                continue
+            mx, my, mz = (a[0] + c[0]) / 2, (a[1] + c[1]) / 2, (a[2] + c[2]) / 2
+            ex, ez = c[0] - a[0], c[2] - a[2]
+            L = math.hypot(ex, ez)
+            if L < 1e-3:
+                continue
+            nx, nz = ez / L, -ex / L
+            pc = P[poly].center
+            if (pc[0] - mx) * nx + (pc[2] - mz) * nz > 0:
+                nx, nz = -nx, -nz
+            qx, qz = mx + nx * 1.5, mz + nz * 1.5
+            best = None
+            for j in self.grid.get((int(qx // self.cell), int(qz // self.cell)), ()):
+                if (keep is None or j in keep) and j != poly and self._inside(P[j], qx, qz):
+                    h = self._height(P[j], qx, qz)
+                    if my - max_drop <= h <= my - min_drop and (best is None or h > best[0]):
+                        best = (h, j)
+            if best:
+                yield poly, (mx, my, mz), best[1], (qx, best[0], qz)
+
     def neighbours(self, i):
         return self.polys[i].links
 

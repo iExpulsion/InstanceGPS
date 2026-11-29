@@ -18,6 +18,9 @@ class NavRouter:
         self.req = {}                                # (a, b) -> bosses that must be dead to use it
         self.label = {}                              # (a, b) -> arrow hint for this teleport
         self.door = {}                               # poly -> bosses that must be dead to walk through
+        self.drop = {}                               # (a, b) -> yards down, for ledge hops (add_drops)
+        self.used_drops = set()                      # the ones a route took, for the report
+        self.route_drops = 0                         # drops the current route takes (its length leaves out their cost)
 
     def locate(self, wow, radius=15.0):
         rc = navmesh.wow_to_rc(wow)
@@ -64,6 +67,36 @@ class NavRouter:
         if not oneway:
             self.extra[pb][pa] = L
             self.kind[(pb, pa)] = ('bridge', ptb, pta)
+
+    def add_drops(self, mapid):
+        """Ledges down (config DROP_*), one hop per ledge and landing polygon pair, the shortest. A ledge whose
+        landing is right at another ledge's edge is left out: the two make one longer fall (Ahn'kahet: 13.7 then
+        13.5 yd), and their points bunch up for the arrow (Wailing Caverns)."""
+        found = list(self.M.drops(cfg.DROP_MAX))
+        edges = collections.defaultdict(list)
+        for _, edge, _, _ in found:
+            edges[(int(edge[0] // 4), int(edge[2] // 4))].append(edge)
+
+        def chained(land):
+            gx, gz = int(land[0] // 4), int(land[2] // 4)
+            return any(math.hypot(e[0] - land[0], e[2] - land[2]) <= 4 and abs(e[1] - land[1]) <= 2
+                       for i in (-1, 0, 1) for k in (-1, 0, 1) for e in edges.get((gx + i, gz + k), ()))
+        best = {}
+        for poly, edge, j, land in found:
+            if chained(land):
+                continue
+            wx, wy, _ = navmesh.rc_to_wow(edge)
+            blocked = any(math.hypot(wx - x, wy - y) <= r for x, y, r in cfg.NO_DROPS.get(mapid, ()))
+            free = j not in self.M.polys[poly].links and j not in self.extra[poly]
+            L = math.hypot(land[0] - edge[0], land[2] - edge[2])
+            if not blocked and free and ((poly, j) not in best or L < best[(poly, j)][0]):
+                best[(poly, j)] = (L, edge, land)
+        for (poly, j), (L, edge, land) in best.items():
+            self.extra[poly][j] = L + cfg.DROP_PENALTY
+            self.kind[(poly, j)] = ('bridge', edge, land)
+            self.label[(poly, j)] = cfg.DROP_HINT
+            self.drop[(poly, j)] = edge[1] - land[1]
+        return len(best)
 
     def add_door(self, pos, radius, req):
         """A door that opens when `req` bosses are dead: close the navmesh polygons in it until then."""
@@ -165,6 +198,12 @@ class NavRouter:
                 continue
             kind, pa, pb = k
             hint = self.label.get((a, b)) if kind == 'bridge' else None
+            if (a, b) in self.drop:
+                self.route_drops += 1
+            if (a, b) in self.drop and (a, b) not in self.used_drops:
+                self.used_drops.add((a, b))
+                x, y, z = navmesh.rc_to_wow(pa)
+                self.report.append('DROP-USED %s at %.1f, %.1f, %.1f down %.1f yd' % (self.tag, x, y, z, self.drop[(a, b)]))
             pieces.append((self.M.straight_path(cur_start, pa, cur_polys, cfg.WALL_MARGIN), tele_before, hint))
             # truthy when a teleport comes first: its hint text, or True for the default one
             tele_before = (self.label.get((a, b)) or True) if kind == 'tele' else False
@@ -216,7 +255,8 @@ def unlock_for(mapid, pos):
 
 
 def nav_routes(M, mapid, m, routes_in, blist, go_by_map, got, report, order_bosses, boss_precedence, rdp, d2,
-               escorts=None):
+               escorts=None, drops=False):
+    """drops: also jump down ledges (NavRouter.add_drops); each route's length then leaves out DROP_PENALTY."""
     tag = '%d %s' % (mapid, m[5])
     R0 = NavRouter(M, report, tag)
     tele = cfg.TELEPORTS.get(mapid, {})
@@ -232,6 +272,8 @@ def nav_routes(M, mapid, m, routes_in, blist, go_by_map, got, report, order_boss
                         label=t[3] if len(t) > 3 else None)
     for pos, radius, req in cfg.DOORS.get(mapid, []):
         R0.add_door(pos, radius, req)
+    if drops:
+        report.append('DROPS %s %d ledges' % (tag, R0.add_drops(mapid)))
     M.router = R0   # its teleports, walk links and bridges, for navgraph.py
     walls = centre.Walls(M) if cfg.CENTRE_PATHS else None
     routes = []
@@ -302,6 +344,7 @@ def nav_routes(M, mapid, m, routes_in, blist, go_by_map, got, report, order_boss
         wing = {nm: gi for gi, names in enumerate(cfg.WING_GROUPS.get(mapid, [])) for nm in names}
         seq = order_bosses(n, dst, dist, sorted(prec), last, [wing.get(b['name']) for b in bl])
         poly, stops, tele_idx, total = [], [], [], 0.0
+        R0.route_drops = 0
         tele_text = {}
         hints = {}
         cur, cur_pt = spoly, spt
@@ -445,5 +488,5 @@ def nav_routes(M, mapid, m, routes_in, blist, go_by_map, got, report, order_boss
                        'diffs': R.get('diffs'), 'start': R['start'], 'order': order,
                        'poly': poly, 'stops': stops, 'tele': tele_idx, 'teleText': tele_text, 'hints': hints,
                        'at': {index_of[b['name']] + 1: b['pos'] for b in R['bosses'] if b['name'] in R.get('at', {})},
-                       'length': total + nonlocal_total[0]})
+                       'length': total + nonlocal_total[0] - cfg.DROP_PENALTY * R0.route_drops})
     return routes

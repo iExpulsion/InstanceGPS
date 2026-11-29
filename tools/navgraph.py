@@ -27,8 +27,10 @@ def build(M, routes, floor_of, cell=CELL):
     'stacked': cells with two or more nodes, 'nonode': route vertices without a node}."""
     P = M.polys
     router = getattr(M, 'router', None)
-    extra = router.extra if router else {}
-    kind = router.kind if router else {}
+    # the router's ledge hops are left out: the graph finds its own drops below, from every ledge
+    ledges = getattr(router, 'drop', {})
+    extra = {u: [v for v in vs if (u, v) not in ledges] for u, vs in router.extra.items()} if router else {}
+    kind = {e: k for e, k in router.kind.items() if e not in ledges} if router else {}
 
     seeds = set()
     for R in routes:
@@ -177,30 +179,8 @@ def build(M, routes, floor_of, cell=CELL):
         if k != 'tele' and a in by_poly and b in by_poly:
             add(gid[nearest(a, *navmesh.rc_to_wow(pa))], gid[nearest(b, *navmesh.rc_to_wow(pb))])
     # drops: off an open edge of a layer onto one below it
-    for (a, c), poly in zip(M.walls, M.wall_poly):
-        if poly not in by_poly:
-            continue
-        mx, my, mz = (a[0] + c[0]) / 2, (a[1] + c[1]) / 2, (a[2] + c[2]) / 2
-        ex, ez = c[0] - a[0], c[2] - a[2]
-        L = math.hypot(ex, ez)
-        if L < 1e-3:
-            continue
-        nx, nz = ez / L, -ex / L
-        pc = P[poly].center
-        if (pc[0] - mx) * nx + (pc[2] - mz) * nz > 0:
-            nx, nz = -nx, -nz
-        qx, qz = mx + nx * 1.5, mz + nz * 1.5
-        best = None
-        for j in M.grid.get((int(qx // M.cell), int(qz // M.cell)), ()):
-            if j in by_poly and j != poly and M._inside(P[j], qx, qz):
-                h = M._height(P[j], qx, qz)
-                if my - DROP <= h <= my - 2 and (best is None or h > best[0]):
-                    best = (h, j)
-        if best:
-            h, j = best
-            u = gid[nearest(poly, *navmesh.rc_to_wow((mx, my, mz)))]
-            v = gid[nearest(j, *navmesh.rc_to_wow((qx, h, qz)))]
-            add(u, v)
+    for poly, edge, j, land in M.drops(DROP, keep=by_poly):
+        add(gid[nearest(poly, *navmesh.rc_to_wow(edge))], gid[nearest(j, *navmesh.rc_to_wow(land))])
 
     # a cell's groups at one height that meet through a neighbor (polygons the navmesh cut apart around a pillar)
     # are one node; stacked layers never share a neighbor without an edge between them

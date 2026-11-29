@@ -322,6 +322,17 @@ _READY = 'Talk to Barrett Ramsey: "We are ready!" '
 # Passages missing from the navmesh, walked in a straight line: map -> [(from, to, oneway)], or
 # (from, to, oneway, hint, cost) with the arrow hint at its start and its cost in yards.
 # Points are navmesh edge points found next to each gap.
+# Ledges the navmesh has no way down (navmesh.drops: an open edge of a layer with ground below just past it):
+# one-way hops for the router, each costing its length plus DROP_PENALTY yards, so a route only jumps where that
+# saves a lot. The navmesh can't tell a ledge from a railing too high to jump: each drop a route takes gets
+# DROP_HINT and a DROP-USED report line, and one found wrong in game goes in NO_DROPS {map: [(x, y, radius)]}.
+# DROP_MAX stays under fall damage (the Pit of Fangs' ~13 yd ledge in Wailing Caverns does none).
+DROP_ROUTES = True
+DROP_MAX = 14.0
+DROP_PENALTY = 40.0
+DROP_HINT = 'Drop down the ledge'
+NO_DROPS = {}
+
 WALK_LINKS = {
     43: [
         # Wailing Caverns: from the edge of Verdan's ledge on the Crag, jump into the deep pool below

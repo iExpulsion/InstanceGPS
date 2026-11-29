@@ -841,8 +841,29 @@ def build(D, fixups):
                     escorts[bname] = [p for _, p in sorted(rows)]
                 else:
                     report.append('ESCORT-MISSING %d %s %d' % (mapid, bname, entry))
-            routes = navroute.nav_routes(navm, mapid, m, routes_in, blist, go_by_map, got, report,
-                                         order_bosses, boss_precedence, rdp, d2, escorts)
+            def nav(drops, rep):
+                out = navroute.nav_routes(navm, mapid, m, routes_in, blist, go_by_map, got, rep,
+                                          order_bosses, boss_precedence, rdp, d2, escorts, drops)
+                return out, navm.router
+            plain_rep = []
+            routes, router = nav(False, plain_rep)
+            # with drops off ledges, kept only when no route gets longer to walk and they save something: a
+            # drop can lead the boss order astray (Blackfathom Deeps: a one-way drop the order counted on, the
+            # walk then needing a hop round)
+            rep = plain_rep
+            if cfg.DROP_ROUTES:
+                drop_rep = []
+                dropped, drouter = nav(True, drop_rep)
+                worse = len(dropped) != len(routes) or any(a['length'] > b['length'] + 1
+                                                           for a, b in zip(dropped, routes))
+                saved = sum(b['length'] for b in routes) - sum(a['length'] for a in dropped)
+                if not worse and saved > 1:
+                    routes, router, rep = dropped, drouter, drop_rep
+                elif any(r.startswith('DROP-USED') for r in drop_rep):
+                    rep.append('DROPS-KEPT-OUT %d %s (a route got longer or nothing saved: %+.0f yd)' % (
+                        mapid, m[5], -saved))
+            report.extend(rep)
+            navm.router = router
         else:
             report.append('NONAVMESH %d %s (spawn graph used)' % (mapid, m[5]))
             G = Graph(get_masks())
