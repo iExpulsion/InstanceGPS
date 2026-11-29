@@ -1,4 +1,4 @@
--- Vendored from MaterialCraftUI v1.10.0-18-g9cc7d53. Change it there, then run tools/sync_style.py.
+-- Vendored from MaterialCraftUI v1.10.0-20-g33f1a4f. Change it there, then run tools/sync_style.py.
 -- MIT License, Copyright (c) 2026 Expulsion: https://github.com/iExpulsion/MaterialCraftUI
 -- Cognac: gold-framed painted controls on dark glass. Load it after Style.lua and Atlas.lua;
 -- S.UseSkin("cognac") switches to it.
@@ -206,6 +206,50 @@ local function searchField(e)
 	end)
 end
 
+-- The scroll bar: the painted rail, drawn wider than the bar and centered on it so its caps and groove read, and the
+-- gold capsule for the thumb. Both keep their ends (art rows per end) and stretch their middles.
+local RAIL_W, THUMB_W, THUMB_H = 12, 8, 40
+local RAIL_CAP, THUMB_CAP = 20, 26
+-- the thumb's shade at rest and while hovered
+local THUMB_REST, THUMB_LIT = 0.8, 1
+
+-- Three textures standing a piece up along `host`, `w` wide: its ends `cap` art rows each at the piece's scale, the
+-- middle stretched between them.
+local function column(owner, host, layer, piece, cap, w)
+	local pw, ph = S.ArtSize(ATLAS, piece)
+	local capH = cap * w / pw
+	local parts = {}
+	for i = 1, 3 do
+		parts[i] = owner:CreateTexture(nil, layer)
+		parts[i]:SetWidth(w)
+	end
+	S.Art(parts[1], ATLAS, piece, 0, 1, 0, cap / ph)
+	S.Art(parts[2], ATLAS, piece, 0, 1, cap / ph, 1 - cap / ph)
+	S.Art(parts[3], ATLAS, piece, 0, 1, 1 - cap / ph, 1)
+	parts[1]:SetHeight(capH)
+	parts[3]:SetHeight(capH)
+	parts[1]:SetPoint("TOP", host, "TOP")
+	parts[3]:SetPoint("BOTTOM", host, "BOTTOM")
+	parts[2]:SetPoint("TOP", parts[1], "BOTTOM")
+	parts[2]:SetPoint("BOTTOM", parts[3], "TOP")
+	return parts
+end
+
+local function scrollBar(bar)
+	bar.rail = column(bar, bar, "BACKGROUND", "scroll_track", RAIL_CAP, RAIL_W)
+	-- the slider moves its own thumb texture, which stays invisible; the capsule is drawn along it
+	bar:SetThumbTexture("Interface\\Buttons\\WHITE8X8")
+	local thumb = bar:GetThumbTexture()
+	thumb:SetSize(bar:GetWidth() or 6, THUMB_H)
+	thumb:SetAlpha(0)
+	bar.thumbParts = column(bar, thumb, "ARTWORK", "scroll_thumb", THUMB_CAP, THUMB_W)
+end
+
+local function paintScrollBar(bar, hovered)
+	local v = hovered and THUMB_LIT or THUMB_REST
+	for i = 1, 3 do bar.thumbParts[i]:SetVertexColor(v, v, v) end
+end
+
 S.RegisterSkin("cognac", {
 	label = "Cognac",
 	credit = "Art by Jeff, from AttuneNext.",
@@ -227,6 +271,8 @@ S.RegisterSkin("cognac", {
 		c.scrollTrack = { 0.94, 0.78, 0.45, 0.08 }
 	end,
 	metrics = { edge = EDGE, inset = EDGE, navInset = 8, wellInset = 6, menuInset = 5 },
+	scrollBar = scrollBar,
+	paintScrollBar = paintScrollBar,
 	button = plate,
 	paintButton = function(b, enabled)
 		local piece = platePiece(b, enabled)
