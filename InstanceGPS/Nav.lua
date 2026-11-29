@@ -70,7 +70,7 @@ local function Graph(inst)
 		if n > 0 then
 			G = { n = n, x = {}, y = {}, z = {}, mask = {}, adjStart = {}, adj = {}, w = {},
 			      dist = {}, prev = {}, seen = {}, depth = {}, queue = {}, near = {}, leg = {}, legSeg = {},
-			      prefer = {}, heapN = {}, heapK = {}, path = {}, pathN = 0,
+			      prefer = {}, heapN = {}, heapK = {}, path = {}, pathN = 0, segLeft = {},
 			      stamp = 0, nearStamp = 0, legStamp = 0, preferStamp = 0 }
 			local PV, deg = DN.PACK_VALUE, G.depth   -- depth counts out-edges here, and is cleared after
 			local function read(str, i, width)
@@ -340,12 +340,23 @@ local function RouteLeft(route, i, target)
 	return left
 end
 
--- Off the route: the shortest walk on the graph from the player's node to the first node of the leg (segments
--- first..last), into G.path[1..pathN]. Returns the node it joins at and the segment that node is on, or nil when
--- the player's node is on the leg already or the leg can't be reached.
+-- Off the route: the walk on the graph from the player's node into the leg (segments first..last) that is shortest
+-- counting the route left from where it joins to the leg's end, into G.path[1..pathN]: the nearest point of the leg
+-- can be its far start (a hand-picked boss in the next room, its leg coming round from the other side). Returns the
+-- node it joins at and the segment that node is on, or nil when the player's node is on the leg already or the leg
+-- can't be reached.
 local function LegWay(G, route, first, last, src)
 	G.legStamp = G.legStamp + 1
 	local ls, leg, legSeg, start, list = G.legStamp, G.leg, G.legSeg, route.gsegStart, route.gseg
+	local p, segLeft, acc = route.path, G.segLeft, 0
+	for i = last, first, -1 do
+		segLeft[i] = acc
+		if not route.teleAt[i] then
+			local a, b = (i - 1) * 3, i * 3
+			local dx, dy = p[b + 1] - p[a + 1], p[b + 2] - p[a + 2]
+			acc = acc + sqrt(dx * dx + dy * dy)
+		end
+	end
 	for i = first, last do
 		for k = start[i], start[i + 1] - 1 do
 			local v = list[k]
@@ -359,8 +370,8 @@ local function LegWay(G, route, first, last, src)
 	local adjStart, adj, w = G.adjStart, G.adj, G.w
 	seen[src], dist[src], prev[src] = st, 0, 0
 	hN[1], hK[1] = src, 0
-	local size, join = 1, nil
-	while size > 0 do
+	local size, join, best = 1, nil, huge
+	while size > 0 and hK[1] < best do
 		local u, du = hN[1], hK[1]
 		hN[1], hK[1] = hN[size], hK[size]
 		size = size - 1
@@ -375,8 +386,11 @@ local function LegWay(G, route, first, last, src)
 		end
 		if du <= dist[u] then
 			if leg[u] == ls then
-				join = u
-				break
+				-- this node, then to the end of its segment and along the rest of the leg
+				local o = legSeg[u] * 3   -- vertex legSeg + 1
+				local ex, ey = p[o + 1] - G.x[u], p[o + 2] - G.y[u]
+				local total = du + sqrt(ex * ex + ey * ey) + segLeft[legSeg[u]]
+				if total < best then join, best = u, total end
 			end
 			for k = adjStart[u], adjStart[u + 1] - 1 do
 				local v, nd = adj[k], du + w[k]
@@ -423,10 +437,11 @@ function DN:WayBack(G, route, legStart, target, px, py, node)
 	local join = wb.join
 	if not join then return nil end
 	local path, aim = G.path, G.path[1]
+	wb.aimK = 1
 	for k = 1, G.pathN do
 		local v = path[k]
 		if D2(G, v, px, py) > AIM_REACH * AIM_REACH then break end
-		aim = v
+		aim, wb.aimK = v, k
 	end
 	local p, seg = route.path, wb.seg
 	local o = seg * 3   -- vertex seg + 1
@@ -545,6 +560,20 @@ function DN:PathAhead(px, py, maxLen, out)
 	local route, target = leg.route, leg.to
 	local p = route.path
 	local len, lx, ly = 0, px, py
+	-- off the route, the arrow's way back over the graph comes first, from the node it aims at to where it joins
+	local wb = self.wayBackOn and self.wayBack
+	if wb and wb.G then
+		local G = wb.G
+		for k = wb.aimK or 1, G.pathN do
+			local v = G.path[k]
+			local x, y = G.x[v], G.y[v]
+			out[n + 1], out[n + 2] = x, y
+			n = n + 2
+			local dx, dy = x - lx, y - ly
+			len, lx, ly = len + sqrt(dx * dx + dy * dy), x, y
+			if len >= maxLen then return out, n end
+		end
+	end
 	while true do
 		local o = (i - 1) * 3
 		local x, y = p[o + 1], p[o + 2]
@@ -694,7 +723,7 @@ function DN:NextWaypoint()
 	local inst, px, py = self.inst, self.px, self.py
 	if not inst or not px then return nil end
 	local boss = self:NextTarget()
-	self.remaining, self.leg, self.navWp = nil, nil, nil
+	self.remaining, self.leg, self.navWp, self.wayBackOn = nil, nil, nil, false
 	if not boss or not boss.x then return nil end
 	-- prefer the active route; a boss outside it (another wing) uses its own route. A quest stop is reached by
 	-- following the route to its anchor and then straight out to it (nothing to follow when the anchor is the
@@ -826,7 +855,7 @@ function DN:NextWaypoint()
 		local x, y, f, dist, remain, join = self:WayBack(G, route, legStart, target, px, py, gnode)
 		if x then
 			self.remaining = remain
-			self.navWp, self.navStep = join, 1
+			self.navWp, self.navStep, self.wayBackOn = join, 1, true
 			return x, y, f, dist, boss, false
 		end
 	end

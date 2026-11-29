@@ -14,18 +14,24 @@ MOCK.mx, MOCK.my = DN:WorldToMap(inst, MOCK.level, (p[1] + p[4]) / 2, (p[2] + p[
 MOCK.Fire("ZONE_CHANGED_NEW_AREA"); MOCK.Tick(0.2)
 DN:UpdatePathViews()
 
--- KB a minute made by `fn`, called `perSecond` times for each of `seconds` seconds
+-- KB a minute made by `fn`, called `perSecond` times for each of `seconds` seconds. Measured twice, keeping the
+-- lower: Lua's string table doubles once its count passes a power of two (the timer's new strings cross it at a
+-- point that shifts with every string constant loaded), a one-off 2 KB that isn't garbage made per tick.
 local function PerMinute(fn, perSecond, seconds)
-	for _ = 1, perSecond * 5 do fn() end
-	MOCK.lean = true
-	collectgarbage("collect")
-	collectgarbage("stop")
-	for _ = 1, perSecond do fn() end
-	local before = collectgarbage("count")
-	for _ = 1, perSecond * seconds do fn() end
-	local made = collectgarbage("count") - before
-	collectgarbage("restart")
-	return made * 60 / seconds
+	local least
+	for _ = 1, 2 do
+		for _ = 1, perSecond * 5 do fn() end
+		MOCK.lean = true
+		collectgarbage("collect")
+		collectgarbage("stop")
+		for _ = 1, perSecond do fn() end
+		local before = collectgarbage("count")
+		for _ = 1, perSecond * seconds do fn() end
+		local made = collectgarbage("count") - before
+		collectgarbage("restart")
+		least = math.min(least or made, made)
+	end
+	return least * 60 / seconds
 end
 
 -- (budget KB a minute: what each made when this test was written)

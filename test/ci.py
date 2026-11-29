@@ -61,6 +61,8 @@ CHECKS = [
       "never took the corridor overhead:\ttrue", "way back:\ttrue", "way back walks the graph:\ttrue",
       "drop found:\ttrue", "fall followed:\ttrue", "lost, found lower:\ttrue", "graph ticks garbage-free:\ttrue",
       "tower passes kept:\ttrue", "scholomance passes kept:\ttrue", "traced vertex nodes:\ttrue", "graph test done"]),
+    ("picked boss", "pickboss.lua", {},
+     ["picked bosses walk short:\ttrue", "dots follow the way back:\ttrue", "pickboss test done"]),
     ("overrides", "overrides.lua", OVERRIDE,
      ["instance removed:\ttrue", "boss removed:\ttrue", "boss renamed:\ttrue", "routes consistent:\ttrue",
       "custom boss after Gizrul:\ttrue\tnpc detected:\ttrue", "boss moved:\ttrue", "hint removed:\ttrue",
