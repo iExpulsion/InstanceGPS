@@ -1,4 +1,4 @@
--- Vendored from MaterialCraftUI v1.10.0-1-g4265829. Change it there, then run tools/sync_style.py.
+-- Vendored from MaterialCraftUI v1.10.0-3-g6a14306. Change it there, then run tools/sync_style.py.
 -- MIT License, Copyright (c) 2026 Expulsion: https://github.com/iExpulsion/MaterialCraftUI
 -- MaterialCraftUI: a flat dark style kit for WoW 3.3.5 addons on Material 3 color roles: one accent color, 1px
 -- borders, state layers and a few button kinds. Each addon ships its own copy, listed in its .toc, and reads it
@@ -500,6 +500,28 @@ function S.Text(parent, size, color, layer)
 	return fs
 end
 
+-- The full width of text in a font size, uncut. A font string anchored at both sides reports the width it shows,
+-- already cut down to "...", so menus measure their items on an unanchored one of these.
+local measurers
+function S.TextWidth(text, size)
+	size = size or "small"
+	if not measurers then
+		measurers = { frame = CreateFrame("Frame", nil, UIParent) }
+		measurers.frame:SetAlpha(0)
+		measurers.frame:SetSize(1, 1)
+		measurers.frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT")
+		measurers.frame:Show()
+	end
+	local fs = measurers[size]
+	if not fs then
+		fs = S.FontString(measurers.frame, size)
+		fs:SetPoint("TOPLEFT")
+		measurers[size] = fs
+	end
+	fs:SetText(text or "")
+	return math.ceil(fs:GetStringWidth() or 0)
+end
+
 -- Text that wraps to its width and is as tall as its lines, for descriptions, notes and status lines that can run
 -- long with a big font or a narrow skin. Give it a width (an S.Stack row does) and :Measure() is its height. It
 -- must never be given a height: the client cuts text to fit one, with "...". Without one the client sizes it to its
@@ -888,7 +910,7 @@ function S.AddArrow(b)
 	-- a choice too long for the button shows whole in a tooltip
 	b:HookScript("OnEnter", function(self)
 		local label = self.label
-		if not self.tooltipText and (label:GetStringWidth() or 0) > (label:GetWidth() or 0) + 0.5 then
+		if not self.tooltipText and S.TextWidth(label:GetText()) > (label:GetWidth() or 0) + 0.5 then
 			GameTooltip:SetOwner(self, "ANCHOR_TOP")
 			GameTooltip:SetText(label:GetText(), nil, nil, nil, nil, true)
 			GameTooltip:Show()
@@ -925,7 +947,7 @@ local function layoutMenu(b, limit)
 	for i = 1, count do
 		local item = items[i]
 		total = total + item.h
-		cw = math.max(cw, math.ceil(item.text:GetStringWidth() or 0) + 16 + (item.heading and MENU_HEADING_RULE or 0))
+		cw = math.max(cw, S.TextWidth(item.text:GetText()) + 16 + (item.heading and MENU_HEADING_RULE or 0))
 	end
 	local cols = math.max(1, math.ceil(total / math.max(limit - 2 * m, S.CONTROL_H)))
 	local target = total / cols
@@ -1099,7 +1121,7 @@ function S.ContextMenu()
 			it.action, it.tooltip = opt.action, opt.tooltip
 			if opt.disabled then it:Disable() else it:Enable() end
 			it:Show()
-			width = math.max(width, it.text:GetStringWidth() + 16 + 2 * S.metrics.menuInset)
+			width = math.max(width, S.TextWidth(opt.text) + 16 + 2 * S.metrics.menuInset)
 		end
 		for i = #options + 1, #self.items do self.items[i]:Hide() end
 		self:SetWidth(width)
@@ -2439,7 +2461,7 @@ function S.Suggest(input, opts)
 			popup:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2)
 			local width = math.max(anchor:GetWidth() or 0, 220)
 			for i = 1, #matches do
-				width = math.max(width, math.ceil(rows[i].text:GetStringWidth() or 0) + 44 + 2 * S.metrics.menuInset)
+				width = math.max(width, S.TextWidth(matches[i].text) + 44 + 2 * S.metrics.menuInset)
 			end
 			popup:SetSize(width, #matches * S.CONTROL_H + 2 * S.metrics.menuInset)
 			popup:Show()

@@ -145,7 +145,7 @@ function DN:ShowMenu(anchor, again, short)
 			item.text:Hide()
 			item.check:Hide()
 			item:Disable()
-			width = math.max(width, math.ceil(item.heading:GetStringWidth() or 0) + 16)
+			width = math.max(width, S.TextWidth(e.heading) + 16)
 		else
 			item.heading:Hide()
 			item.text:SetText(e.text)
@@ -158,7 +158,7 @@ function DN:ShowMenu(anchor, again, short)
 				item.check:Hide()
 			end
 			item:Enable()
-			width = math.max(width, math.ceil(item.text:GetStringWidth() or 0) + 16 + S.CHECK_H)
+			width = math.max(width, S.TextWidth(e.text) + 16 + S.CHECK_H)
 		end
 		item:Show()
 	end
