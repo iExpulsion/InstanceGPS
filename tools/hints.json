@@ -69,10 +69,10 @@
      "x": -234.7,
      "y": 239.6,
      "z": -50.9,
-     "hint": "Use the Keystone to open the Seal of Khaz'Mul and wake Ironaya."
+     "hint": "Use the Keystone with the Staff of Prehistoria (Revelosh's Shaft of Tsol + the Gni'kiv Medallion from Baelog's Chest) to wake Ironaya."
     }
    ],
-   "source": "smart_scripts 124371 (Keystone, guid 14393, lock 359) gossip hello: sets instance data 0, opens Seal of Khaz'Mul 124372 (-234.6,294.8), unflags and moves Ironaya.",
+   "source": "smart_scripts 124371 (Keystone, guid 14393, lock 359) gossip hello: sets instance data 0, opens Seal of Khaz'Mul 124372 (-234.6,294.8), unflags and moves Ironaya.; Lock.dbc 359 = Staff of Prehistoria 7733 only (no lockpicking)",
    "confidence": "high",
    "boss": "Ironaya"
   },
@@ -390,10 +390,10 @@
      "x": 325.1,
      "y": 93.6,
      "z": 101.6,
-     "hint": "Optional: use the Blood of Innocents on the Brazier of the Herald to summon Kirtonos. Jandice Barov drops it."
+     "hint": "Optional: use the Blood of Innocents (quest 'Kirtonos the Herald'; after it, Jandice Barov drops more) on the Brazier of the Herald to summon Kirtonos."
     }
    ],
-   "source": "smart_scripts 175564 (Brazier of the Herald, guid 43208, lock 1179) on activate -> instance data 0 IN_PROGRESS -> instance_scholomance.cpp summons Kirtonos 10506 at (315.03,70.54,102.15). No static Kirtonos spawn. Lock 1179 assumed = Blood of Innocents (quest 'Kirtonos the Herald'); not verified (no Lock.dbc).",
+   "source": "smart_scripts 175564 (Brazier of the Herald, guid 43208, lock 1179) on activate -> instance data 0 IN_PROGRESS -> instance_scholomance.cpp summons Kirtonos 10506 at (315.03,70.54,102.15). No static Kirtonos spawn. Lock 1179 assumed = Blood of Innocents (quest 'Kirtonos the Herald'); not verified (no Lock.dbc).; Lock.dbc 1179 = Blood of Innocents 13523 (checked 2026-11-28); quest 5384 gives it at accept; the three drops need 5384 turned in (conditions type 8)",
    "confidence": "medium",
    "boss": "Kirtonos the Herald"
   },
@@ -404,10 +404,10 @@
      "x": 174.4,
      "y": 77.9,
      "z": 104.8,
-     "hint": "The Viewing Room Door is locked: open it with the Skeleton Key (or Lockpicking)."
+     "hint": "The Viewing Room Door is locked: open it with the Viewing Room Key (Rattlegore drops it)."
     }
    ],
-   "source": "gameobject 175167 Viewing Room Door (guid 43192) lock 1199, template_addon flags 34 (locked), state 1, AllowSaveToDB in instance script; no script opens it.",
+   "source": "gameobject 175167 Viewing Room Door (guid 43192) lock 1199, template_addon flags 34 (locked), state 1, AllowSaveToDB in instance script; no script opens it.; Lock.dbc 1199 = Viewing Room Key 13873, no lockpicking; Rattlegore drops it",
    "confidence": "medium",
    "boss": "Vectus"
   },
@@ -1145,10 +1145,10 @@
      "x": -235.6,
      "y": -13.4,
      "z": 17.1,
-     "hint": "Heroic only: open Shaffar's Stasis Chamber (needs a key, likely The Eye of Haramad) to release Yor."
+     "hint": "Heroic only: open Shaffar's Stasis Chamber with Shaffar's Stasis Chamber Key or The Eye of Haramad (quest rewards) to release Yor."
     }
    ],
-   "source": "smart_scripts 185522 (Shaffar's Stasis Chamber, on state change -> summon Yor 22930, set faction 16); GO 185522 spawn 2134514 (spawnMask 2), lock 1731 (key item can't be confirmed without Lock.dbc)",
+   "source": "smart_scripts 185522 (Shaffar's Stasis Chamber, on state change -> summon Yor 22930, set faction 16); GO 185522 spawn 2134514 (spawnMask 2), lock 1731 (key item can't be confirmed without Lock.dbc); Lock.dbc 1731 = 32079 (quest 10981) or 32092 (quest 10982)",
    "confidence": "medium",
    "boss": "Yor"
   },
@@ -1766,10 +1766,10 @@
      "x": 754.255,
      "y": 1301.72,
      "z": 266.17,
-     "hint": "Click The Focusing Iris to start the Malygos fight."
+     "hint": "Use The Focusing Iris (needs the Key to the Focusing Iris, a quest reward; the Heroic Key in heroic) to start the Malygos fight."
     }
    ],
-   "source": "instance_eye_of_eternity.cpp ProcessEvent EVENT_IRIS_ACTIVATED (20711, cast by GO 193958/193960) -> Malygos AttackStart; boss_malygos.cpp starts NON_ATTACKABLE|PACIFIED with empty MoveInLineOfSight; GO guids 268038/268039",
+   "source": "instance_eye_of_eternity.cpp ProcessEvent EVENT_IRIS_ACTIVATED (20711, cast by GO 193958/193960) -> Malygos AttackStart; boss_malygos.cpp starts NON_ATTACKABLE|PACIFIED with empty MoveInLineOfSight; GO guids 268038/268039; Lock.dbc 1817 = Key to the Focusing Iris 44582 (quest 13372) or heroic 44581; 1816 heroic only",
    "confidence": "high",
    "boss": "Malygos"
   },
@@ -2627,7 +2627,37 @@
    "map": 289,
    "before": "Jandice Barov",
    "after": "Kirtonos the Herald",
-   "source": "creature_loot_template 10503: Blood of Innocents 13523 at 100%, no quest needed; it summons Kirtonos at the Brazier of the Herald"
+   "source": "creature_loot_template 10503: Blood of Innocents 13523 at 100%, conditions: quest 5384 rewarded (5384 gives one at accept); it summons Kirtonos at the Brazier of the Herald"
+  },
+  {
+   "map": 289,
+   "before": "Rattlegore",
+   "after": "Vectus",
+   "source": "Viewing Room Door 175167 lock 1199 = Viewing Room Key 13873 only; creature_loot 11622 Rattlegore 100%"
+  },
+  {
+   "map": 289,
+   "before": "Rattlegore",
+   "after": "Marduk Blackpool",
+   "source": "same: Marduk is in the Viewing Room"
+  },
+  {
+   "map": 70,
+   "before": "Revelosh",
+   "after": "Ironaya",
+   "source": "Keystone 124371 lock 359 = Staff of Prehistoria 7733 only; made from The Shaft of Tsol 7741 (creature_loot 6910 Revelosh 100%) and Gni'kiv Medallion 7740"
+  },
+  {
+   "map": 70,
+   "before": "The Lost Dwarves",
+   "after": "Ironaya",
+   "source": "Gni'kiv Medallion 7740: gameobject_loot 5066, Baelog's Chest 123329 after the Lost Dwarves"
+  },
+  {
+   "map": 229,
+   "before": "Highlord Omokk",
+   "after": "Urok Doomhowl",
+   "source": "Omokk's Head 12534 (summons Urok at his Tribute Pile): creature_loot 9196 Highlord Omokk 100%"
   }
  ],
  "dropped": [
