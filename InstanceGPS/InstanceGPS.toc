@@ -3,7 +3,7 @@
 ## Notes: Guides you through every Classic, TBC and WotLK dungeon and raid: the shortest route to every boss, with a navigation arrow, the path on your map, minimap and HUD, and hints for event triggers. Also tracks boss kills, run times and kill statistics. /igps
 ## Author: Expulsion
 ## Version: 1.6.0
-## OptionalDeps: QuestGPS
+## OptionalDeps: QuestGPS, DragonUI
 ## SavedVariables: InstanceGPSDB
 ## SavedVariablesPerCharacter: InstanceGPSCharDB
 
@@ -13,6 +13,7 @@ UI\Skins\Cognac\Atlas.lua
 UI\Skins\Cognac\Skin.lua
 UI\Skins\Classic\Skin.lua
 UI\Skins\MaterialGlass\Skin.lua
+UI\Skins\DragonUI\Skin.lua
 Data.lua
 Core.lua
 UI\StyleSetup.lua
