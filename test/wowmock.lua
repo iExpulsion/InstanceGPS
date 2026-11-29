@@ -99,6 +99,8 @@ SlashCmdList = {}
 YES, NO, CLOSE = "Yes", "No", "Close"
 INSTANCE_RESET_SUCCESS = "%s has been reset."
 function GetAddOnMetadata() return "test" end
+-- no other addons installed (MaterialCraftUI looks for skin packs)
+function GetNumAddOns() return 0 end
 function wipe(t) for k in pairs(t) do t[k] = nil end return t end
 function time() return mock.now or os.time() end
 function GetTime() return mock.now or os.time() end
