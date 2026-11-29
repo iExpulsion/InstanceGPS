@@ -1,4 +1,4 @@
--- Vendored from MaterialCraftUI v1.10.0-14-gc42ab70. Change it there, then run tools/sync_style.py.
+-- Vendored from MaterialCraftUI v1.10.0-16-g455d53a. Change it there, then run tools/sync_style.py.
 -- MIT License, Copyright (c) 2026 Expulsion: https://github.com/iExpulsion/MaterialCraftUI
 -- MaterialCraftUI: a flat dark style kit for WoW 3.3.5 addons on Material 3 color roles: one accent color, 1px
 -- borders, state layers and a few button kinds. Each addon ships its own copy, listed in its .toc, and reads it
@@ -890,10 +890,12 @@ function S.SectionHeading(parent, text, x, y, rightInset)
 end
 
 -- Gives a button a dropdown's arrow and left-aligned label, for buttons that open a list (a menu or a picker).
+local ARROW_LABEL_LEFT, ARROW_LABEL_RIGHT = 8, 24
+
 function S.AddArrow(b)
 	b.label:ClearAllPoints()
-	b.label:SetPoint("LEFT", 8, 0)
-	b.label:SetPoint("RIGHT", -24, 0)
+	b.label:SetPoint("LEFT", ARROW_LABEL_LEFT, 0)
+	b.label:SetPoint("RIGHT", -ARROW_LABEL_RIGHT, 0)
 	b.label:SetJustifyH("LEFT")
 	local arrow = b:CreateTexture(nil, "OVERLAY")
 	-- Blizzard's sort arrow, cropped and sized as its auction column headers do (the arrow fills the left 9/16 of
@@ -909,10 +911,12 @@ function S.AddArrow(b)
 		b.skin.dropdown(b)
 		paint(b)
 	end
-	-- a choice too long for the button shows whole in a tooltip
+	-- A choice too long for the button shows whole in a tooltip. The room is measured from the button: the label's
+	-- own width followed its text in game, so every choice looked cut off.
 	b:HookScript("OnEnter", function(self)
 		local label = self.label
-		if not self.tooltipText and S.TextWidth(label:GetText()) > (label:GetWidth() or 0) + 0.5 then
+		local room = (self:GetWidth() or 0) - ARROW_LABEL_LEFT - ARROW_LABEL_RIGHT
+		if not self.tooltipText and S.TextWidth(label:GetText()) > room then
 			GameTooltip:SetOwner(self, "ANCHOR_TOP")
 			GameTooltip:SetText(label:GetText(), nil, nil, nil, nil, true)
 			GameTooltip:Show()
