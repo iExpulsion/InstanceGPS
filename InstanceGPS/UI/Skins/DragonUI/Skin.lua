@@ -1,4 +1,4 @@
--- Vendored from MaterialCraftUI v1.10.0-8-g5b52fca. Change it there, then run tools/sync_style.py.
+-- Vendored from MaterialCraftUI v1.10.0-10-gf65cd8f. Change it there, then run tools/sync_style.py.
 -- MIT License, Copyright (c) 2026 Expulsion: https://github.com/iExpulsion/MaterialCraftUI
 -- DragonUI: the metal-framed windows, red buttons and minimal controls of the DragonUI addon, drawn from the art
 -- DragonUI installs (its ForeverUI atlas), so there's no art in this folder. It registers only when DragonUI is
@@ -30,6 +30,7 @@ local RULE_ROWS, RULE_H = { 73, 81 }, 4
 local DIAMOND_SCALE, POPUP_FILL_INSET = 0.5, 7
 -- The menu art hangs past the menu's edges, as DragonUI places it.
 local MENU = { left = -10, top = 3, right = 10, bottom = -3, cap = 20 }
+local MENU_INSET = 10
 -- The options box rails, which a well's corner pieces carry 14 and 13 in from their outer edges.
 local BOX_X, BOX_Y = 14, 13
 local ROCK_TILE = 256
@@ -441,12 +442,12 @@ end
 
 -- The scroll bar's thumb: an empty thumb texture the slider moves, with the thumb's three pieces laid over it.
 local function scrollThumb(bar, w)
-	local thumb = bar:CreateTexture(nil, "ARTWORK")
-	thumb:SetTexture(WHITE)
+	-- A file, not a texture of our own: a new texture replaces a template bar's named <bar>ThumbTexture, which the
+	-- stock ScrollFrame_OnScrollRangeChanged then fails to find.
+	bar:SetThumbTexture(WHITE)
+	local thumb = bar:GetThumbTexture()
 	thumb:SetWidth(w)
 	thumb:SetHeight(40)
-	bar:SetThumbTexture(thumb)
-	thumb = bar:GetThumbTexture()
 	thumb:SetAlpha(0)
 	bar.thumbParts = column(bar, thumb, "OVERLAY", THUMB.normal, w)
 end
@@ -474,7 +475,8 @@ local function define()
 			c.scrollThumbHover = { 0.85, 0.66, 0.4, 1 }
 			c.scrollTrack = { 0, 0, 0, 0.45 }
 		end,
-		metrics = { edge = EDGE, inset = 16, navInset = 4, wellInset = 4, menuInset = 4, tabPad = 12 },
+		-- menu rows sit as deep in the dropdown art as DragonUI's own menus put theirs, inside its border
+		metrics = { edge = EDGE, inset = 16, navInset = 4, wellInset = 4, menuInset = MENU_INSET, tabPad = 12 },
 
 		button = redButton,
 		paintButton = paintButton,

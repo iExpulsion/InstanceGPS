@@ -1,4 +1,4 @@
--- Vendored from MaterialCraftUI v1.10.0-8-g5b52fca. Change it there, then run tools/sync_style.py.
+-- Vendored from MaterialCraftUI v1.10.0-10-gf65cd8f. Change it there, then run tools/sync_style.py.
 -- MIT License, Copyright (c) 2026 Expulsion: https://github.com/iExpulsion/MaterialCraftUI
 -- Material Glass: Material's flat controls on see-through glass. Windows are a light-tinted, translucent pane with
 -- a faint cloudy frost, a soft sheen down from the top and a lit top edge; wells, inputs and menus stay near solid
