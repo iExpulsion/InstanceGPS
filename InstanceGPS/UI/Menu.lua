@@ -129,7 +129,7 @@ function DN:ShowMenu(anchor, again, short)
 	menu.short = (again and menu.short) or (not again and short) or false
 	local list = menu.short and ShortEntries() or Entries()
 	local m = S.metrics.menuInset
-	local y = -m
+	local y, width = -m, MENU_W
 	for i, e in ipairs(list) do
 		local item = Item(i)
 		local h = e.heading and HEADING_H or S.CONTROL_H
@@ -145,6 +145,7 @@ function DN:ShowMenu(anchor, again, short)
 			item.text:Hide()
 			item.check:Hide()
 			item:Disable()
+			width = math.max(width, math.ceil(item.heading:GetStringWidth() or 0) + 16)
 		else
 			item.heading:Hide()
 			item.text:SetText(e.text)
@@ -157,11 +158,12 @@ function DN:ShowMenu(anchor, again, short)
 				item.check:Hide()
 			end
 			item:Enable()
+			width = math.max(width, math.ceil(item.text:GetStringWidth() or 0) + 16 + S.CHECK_H)
 		end
 		item:Show()
 	end
 	for i = #list + 1, #menu.items do menu.items[i]:Hide() end
-	menu:SetSize(MENU_W + 2 * m, -y + m)
+	menu:SetSize(width + 2 * m, -y + m)
 	menu.owner = anchor
 	if not again then
 		local scale = menu:GetEffectiveScale()

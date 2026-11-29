@@ -1,4 +1,4 @@
--- Vendored from MaterialCraftUI v1.10.0. Change it there, then run tools/sync_style.py.
+-- Vendored from MaterialCraftUI v1.10.0-1-g4265829. Change it there, then run tools/sync_style.py.
 -- MIT License, Copyright (c) 2026 Expulsion: https://github.com/iExpulsion/MaterialCraftUI
 -- MaterialCraftUI: a flat dark style kit for WoW 3.3.5 addons on Material 3 color roles: one accent color, 1px
 -- borders, state layers and a few button kinds. Each addon ships its own copy, listed in its .toc, and reads it
@@ -885,6 +885,15 @@ function S.AddArrow(b)
 	arrow:SetDesaturated(true)
 	arrow:SetVertexColor(unpack(S.colors.arrow))
 	b.arrow = arrow
+	-- a choice too long for the button shows whole in a tooltip
+	b:HookScript("OnEnter", function(self)
+		local label = self.label
+		if not self.tooltipText and (label:GetStringWidth() or 0) > (label:GetWidth() or 0) + 0.5 then
+			GameTooltip:SetOwner(self, "ANCHOR_TOP")
+			GameTooltip:SetText(label:GetText(), nil, nil, nil, nil, true)
+			GameTooltip:Show()
+		end
+	end)
 	return b
 end
 
@@ -905,14 +914,19 @@ end
 S.MENU_HEADING_H = 20
 
 -- Lays a dropdown's items out in as many columns as it takes to keep the menu within `limit` tall (one when it
--- fits), each column as wide as the dropdown. A column never ends on a heading: it moves to the next column with
--- the option under it.
+-- fits), each column as wide as the dropdown or its longest item, whichever is wider. A column never ends on a
+-- heading: it moves to the next column with the option under it.
+local MENU_HEADING_RULE = 20
 local function layoutMenu(b, limit)
 	local menu, items, count = b.menu, b.items, b.count or 0
 	local m = S.metrics.menuInset
 	local cw = (b:GetWidth() or 0) - 2 * m
 	local total = 0
-	for i = 1, count do total = total + items[i].h end
+	for i = 1, count do
+		local item = items[i]
+		total = total + item.h
+		cw = math.max(cw, math.ceil(item.text:GetStringWidth() or 0) + 16 + (item.heading and MENU_HEADING_RULE or 0))
+	end
 	local cols = math.max(1, math.ceil(total / math.max(limit - 2 * m, S.CONTROL_H)))
 	local target = total / cols
 	local x, y, col, tallest = m, m, 1, m
@@ -2423,7 +2437,11 @@ function S.Suggest(input, opts)
 			popup:SetScale(anchor:GetEffectiveScale() / UIParent:GetEffectiveScale())
 			popup:ClearAllPoints()
 			popup:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2)
-			popup:SetSize(math.max(anchor:GetWidth() or 0, 220), #matches * S.CONTROL_H + 2 * S.metrics.menuInset)
+			local width = math.max(anchor:GetWidth() or 0, 220)
+			for i = 1, #matches do
+				width = math.max(width, math.ceil(rows[i].text:GetStringWidth() or 0) + 44 + 2 * S.metrics.menuInset)
+			end
+			popup:SetSize(width, #matches * S.CONTROL_H + 2 * S.metrics.menuInset)
 			popup:Show()
 		end
 	end
