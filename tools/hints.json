@@ -2625,12 +2625,6 @@
   },
   {
    "map": 289,
-   "before": "Jandice Barov",
-   "after": "Kirtonos the Herald",
-   "source": "creature_loot_template 10503: Blood of Innocents 13523 at 100%, conditions: quest 5384 rewarded (5384 gives one at accept); it summons Kirtonos at the Brazier of the Herald"
-  },
-  {
-   "map": 289,
    "before": "Rattlegore",
    "after": "Vectus",
    "source": "Viewing Room Door 175167 lock 1199 = Viewing Room Key 13873 only; creature_loot 11622 Rattlegore 100%"

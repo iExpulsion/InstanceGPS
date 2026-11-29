@@ -181,7 +181,8 @@ end
 --  * our faction's (ICC gunship);
 --  * the ones for this difficulty, where the bosses differ (heroic-only Amanitar, Yor, ...);
 --  * where an instance has a hard-mode variant (Obsidian Sanctum: Sartharion with the drakes
---    up), either the normal routes or the hard-mode ones, per the hardModes option.
+--    up), either the normal routes or the hard-mode ones, per the hardModes option;
+--  * where a boss needs an item (a gate), the ones for the gate's state (DN:GateState).
 -- Outside the instance (the map overlay) the normal-difficulty routes are shown.
 local function FilterRoutes(inst)
 	local faction = UnitFactionGroup("player")
@@ -191,10 +192,12 @@ local function FilterRoutes(inst)
 	end
 	local wantHard = hasHard and DN.opt and DN.opt.hardModes or false
 	local bit = inst == DN.inst and DN.diffBit or 1
+	local gate = inst == DN.inst and DN.gateState or "have"
 	local function pick(checkDiff)
 		local routes = {}
 		for _, route in ipairs(inst.allRoutes) do
 			if (not route.faction or route.faction == faction) and (route.hard or false) == wantHard
+				and (not route.gate or route.gate == gate)
 				and (not checkDiff or not route.diffs or route.diffs % (bit * 2) >= bit) then
 				table.insert(routes, route)
 			end
@@ -258,6 +261,7 @@ local function BuildIndexes()
 				end
 			end
 			if b.spell then spellIndex[mapId][b.spell] = b end
+			if b.gate then inst.gate = b.gate end
 			for _, text in ipairs(b.yells or {}) do yellIndex[mapId][text] = b end
 		end
 		FilterRoutes(inst)
@@ -346,6 +350,47 @@ end
 function DN:BossAvailable(b)
 	local bit = self.diffBit or 1
 	return b.diff % (bit * 2) >= bit
+end
+
+-------------------------------------------------------------------------------- gates
+
+-- A boss fought only with an item (Kirtonos: the Blood of Innocents) comes with three routes: "have" (the item
+-- carried), "fetch" (none, but the quests are done that make a boss on the way drop one: it goes first) and "skip"
+-- (neither: left out, and listed apart). In a group someone else may carry it, so it stays on, as optional.
+function DN:GateCarried(gate)
+	for _, id in ipairs(gate.items) do
+		if GetItemCount(id) > 0 then return true end
+	end
+	return false
+end
+
+function DN:GateState(inst)
+	local gate, state = inst.gate, nil
+	if gate then
+		local done = self.questsDone ~= nil
+		for _, q in ipairs(gate.done) do
+			if not (self.questsDone and self.questsDone[q]) then done = false end
+		end
+		local grouped = GetNumPartyMembers() > 0 or GetNumRaidMembers() > 0
+		state = (self:GateCarried(gate) or not done and grouped) and "have" or done and "fetch" or "skip"
+	end
+	return state
+end
+
+-- Bags, quests or group changed: swap in the route for the new state, keeping the run's kills.
+function DN:CheckGate()
+	local inst = self.inst
+	local state = inst and inst.gate and self:GateState(inst)
+	if state and state ~= self.gateState then
+		self.gateState = state
+		FilterRoutes(inst)
+		self.progress = nil
+		if (self.routeIndex or 1) > #inst.routes then self.routeIndex = 1 end
+		if self.run then self.run.route = self.routeIndex end
+		self:ApplyRouteSpots()
+		self:Fire("ROUTE_CHANGED")
+		self:Fire("RUN_CHANGED")
+	end
 end
 
 function DN:NewRun(inst, why)
@@ -691,6 +736,9 @@ function DN:DetectInstance()
 		if inst then
 			self:EnterInstance(inst)
 			self.diffBit = self:DiffBit()
+			-- turned-in quests come back in QUEST_QUERY_COMPLETE; CheckGate swaps the route then if they matter
+			if inst.gate then QueryQuestsCompleted() end
+			self.gateState = self:GateState(inst)
 			FilterRoutes(inst)
 			self.routeManual = false
 			if self.run.route and not inst.routes[self.run.route] then self.run.route = nil end
@@ -844,6 +892,16 @@ function events:PLAYER_LEAVING_WORLD()
 end
 events.PLAYER_LOGOUT = events.PLAYER_LEAVING_WORLD
 
+-- a gated boss's state (DN:GateState): checked on the next tick, once however many events come
+function events:BAG_UPDATE() DN.gateDirty = true end
+events.PARTY_MEMBERS_CHANGED = events.BAG_UPDATE
+events.RAID_ROSTER_UPDATE = events.BAG_UPDATE
+
+function events:QUEST_QUERY_COMPLETE()
+	DN.questsDone = GetQuestsCompleted(DN.questsDone)
+	DN.gateDirty = true
+end
+
 function events:PLAYER_TARGET_CHANGED() DN:CheckUnit("target") end
 function events:UPDATE_MOUSEOVER_UNIT() DN:CheckUnit("mouseover") end
 function events:UNIT_FLAGS(unit) if unit == "target" or unit == "focus" then DN:CheckUnit(unit) end end
@@ -860,6 +918,10 @@ DN:SetScript("OnUpdate", function(self, elapsed)
 	acc = 0
 	if not self.inst then return end
 	if self.run and time() - (self.run.lastSeen or 0) >= 30 then self.run.lastSeen = time() end
+	if self.gateDirty then
+		self.gateDirty = false
+		self:CheckGate()
+	end
 	if self:UpdatePlayerPosition() then
 		if self.startPending then self:SetRoute(self:NearestStart()) else self:AutoRoute() end
 		local w = self.wp

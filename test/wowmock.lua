@@ -175,6 +175,16 @@ function InCombatLockdown() return mock.combat end
 mock.bags = {}
 function GetItemCount(id) return mock.bags[id] or 0 end
 function GetItemIcon(id) return "Interface\\Icons\\Item" .. id end
+-- group size, and turned-in quests: mock.questsDone[questId] = true, read on QUEST_QUERY_COMPLETE
+function GetNumPartyMembers() return mock.party or 0 end
+function GetNumRaidMembers() return mock.raid or 0 end
+mock.questsDone = {}
+function QueryQuestsCompleted() mock.queried = (mock.queried or 0) + 1 end
+function GetQuestsCompleted(t)
+	t = t or {}
+	for q, v in pairs(mock.questsDone) do t[q] = v end
+	return t
+end
 function GetItemCooldown() return 0, 0, 1 end
 function GetSpellCooldown() return 0, 0, 1 end
 function CooldownFrame_SetTimer() end

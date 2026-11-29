@@ -374,6 +374,21 @@ HARD_MODES = {
     615: {'name': 'Hard mode', 'bosses': ['Sartharion']},   # Obsidian Sanctum: Sartharion with all drakes up
 }
 
+# Bosses fought only with an item, off the way: each route holding one comes in three variants the addon picks
+# from the player's bags and completed quests: "have" (an item carried), "fetch" (no item, but the quests done that
+# let `fetch` drop one: that boss first) and "skip" (neither: left out; in a group it stays, optional).
+# One gate per instance. `text`: the tracker's tooltip on a skipped boss.
+GATES = {
+    289: {'Kirtonos the Herald': {
+        'items': [13523],     # Blood of Innocents, used on the Brazier of the Herald (lock 1179)
+        'done': [5384],       # Kirtonos the Herald: gives one at accept; Jandice, Krastinov and the Blood Steward
+                              # drop more only once it's turned in (conditions 1/x/13523, type 8)
+        'fetch': 'Jandice Barov',
+        'text': 'Needs the Blood of Innocents, from the quest Kirtonos the Herald (Eva Sarkhoff, Caer Darrow). '
+                'Once it is turned in, Jandice Barov drops more.',
+    }},
+}
+
 # Places the route has to pass on the way to a boss, in order: [((x, y, z), arrow hint or None)],
 # or ((x, y, z), hint, lead) to show the hint for `lead` yards on the way there too.
 # For an escort or event that makes the boss appear, or a way the navmesh gets wrong.

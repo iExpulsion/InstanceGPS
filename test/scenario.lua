@@ -21,8 +21,17 @@ MOCK.Fire("PLAYER_LOGIN")
 local faction = MOCK.faction
 local mine = {}
 local bit = 2 ^ (MOCK.diff - 1)
+-- a gated boss's route variant (DN_GATE: have, fetch, skip): bags and quests set to match
+local gate = os.getenv("DN_GATE") or "have"
+for _, b in ipairs(inst.bosses) do
+	if b.gate and gate == "have" then MOCK.bags[b.gate.items[1]] = 1 end
+	if b.gate and gate == "fetch" then
+		for _, q in ipairs(b.gate.done) do MOCK.questsDone[q] = true end
+	end
+end
 for _, r in ipairs(inst.allRoutes or inst.routes) do
-	if (not r.faction or r.faction == faction) and not r.hard and (not r.diffs or r.diffs % (bit * 2) >= bit) then
+	if (not r.faction or r.faction == faction) and not r.hard and (not r.diffs or r.diffs % (bit * 2) >= bit)
+		and (not r.gate or r.gate == gate) then
 		table.insert(mine, r)
 	end
 end
@@ -38,8 +47,10 @@ if NS.Instances[MAP] ~= inst then
 		if r.name == route.name and r.faction == route.faction then route = r end
 	end
 end
+MOCK.Fire("QUEST_QUERY_COMPLETE")
 MOCK.Tick(0.2)
 assert(DN.inst == inst, "instance not detected")
+assert(not DN.gateState or DN.gateState == gate, "gate state " .. tostring(DN.gateState))
 p = route.path
 -- several routes from one entrance (Blackrock Spire Lower/Upper): pick the walked one in the
 -- route switcher, as a player heading for it would

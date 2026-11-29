@@ -271,7 +271,7 @@ def nav_routes(M, mapid, m, routes_in, blist, go_by_map, got, report, order_boss
         if nb:
             report.append('NAV-BRIDGED %s route=%s hops=%d' % (tag, R['name'], nb))
         n = len(bl)
-        prec, last = boss_precedence(mapid, bl, blist, report)
+        prec, last = boss_precedence(mapid, bl, blist, report, R.get('prec', ()))
         # bosses certainly dead when standing at boss k: k and everything that must precede it
         before = [set() for _ in range(n)]
         changed = True
@@ -441,8 +441,8 @@ def nav_routes(M, mapid, m, routes_in, blist, go_by_map, got, report, order_boss
             poly.append(bp)
             stops.append(len(poly))
             order.append(index_of[b['name']] + 1)
-        routes.append({'name': R['name'], 'faction': R.get('faction'), 'hard': R.get('hard'), 'diffs': R.get('diffs'),
-                       'start': R['start'], 'order': order,
+        routes.append({'name': R['name'], 'faction': R.get('faction'), 'hard': R.get('hard'), 'gate': R.get('gate'),
+                       'diffs': R.get('diffs'), 'start': R['start'], 'order': order,
                        'poly': poly, 'stops': stops, 'tele': tele_idx, 'teleText': tele_text, 'hints': hints,
                        'at': {index_of[b['name']] + 1: b['pos'] for b in R['bosses'] if b['name'] in R.get('at', {})},
                        'length': total + nonlocal_total[0]})

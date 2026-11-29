@@ -394,8 +394,9 @@ def order_bosses(n, dist_from_start, dist, prec, fixed_last, groups=None):
 
 # ----------------------------------------------------------------------------- build
 
-def boss_precedence(mapid, bl, blist, report):
-    """(a, b) index pairs meaning boss a must die before boss b, and the final boss's index."""
+def boss_precedence(mapid, bl, blist, report, extra=()):
+    """(a, b) index pairs meaning boss a must die before boss b, and the final boss's index.
+    `extra`: the route's own (a, b) name pairs (a gate's fetch boss)."""
     n = len(bl)
     prec = set()
     idx = {b['name']: i for i, b in enumerate(bl)}
@@ -404,7 +405,7 @@ def boss_precedence(mapid, bl, blist, report):
         for a, b2 in zip(srt, srt[1:]):
             prec.add((a, b2))
     allnames = {b['name'] for b in blist}
-    for a, b2 in cfg.PRECEDENCE.get(mapid, []):
+    for a, b2 in list(cfg.PRECEDENCE.get(mapid, [])) + list(extra):
         for nm in (a, b2):
             if nm not in allnames:
                 report.append('CONFIG unknown boss name %d %r' % (mapid, nm))
@@ -706,6 +707,29 @@ def build(D, fixups):
         if hm:
             routes_in += [dict(R, name=((R['name'] + ' ') if R['name'] else '') + hm['name'], hard=True,
                                bosses=[b for b in R['bosses'] if b['name'] in hm['bosses']]) for R in routes_in]
+        gates = cfg.GATES.get(mapid, {})
+        if len(gates) > 1:
+            raise SystemExit('GATES %d: one gate per instance' % mapid)
+        for gname, g in gates.items():
+            names = {b['name'] for b in placed}
+            for nm in (gname, g['fetch']):
+                if nm not in names:
+                    report.append('GATE-UNKNOWN %d %r' % (mapid, nm))
+            items = {r[0] for r in sp.rows('item_template', CACHE_DIR)}
+            quests = {r[0] for r in sp.rows('quest_template', CACHE_DIR)}
+            missing = ([('item', i) for i in g['items'] if i not in items]
+                       + [('quest', q) for q in g['done'] if q not in quests])
+            if missing:
+                report.append('GATE-MISSING %d %s %s' % (mapid, gname, missing))
+            split = []
+            for R in routes_in:
+                if any(b['name'] == gname for b in R['bosses']):
+                    split += [dict(R, gate='have'),
+                              dict(R, gate='fetch', prec=[(g['fetch'], gname)]),
+                              dict(R, gate='skip', bosses=[b for b in R['bosses'] if b['name'] != gname])]
+                else:
+                    split.append(R)
+            routes_in = split
         # --------------------------------------------------------------- graph
         fpos = {name: v for (mp, name), v in cfg.FACTION_POSITIONS.items() if mp == mapid}
         if fpos:
@@ -890,7 +914,7 @@ def build(D, fixups):
                 n = len(bl)
                 dist = [[dists[bidx[a]].get(bidx[b2], 1e9) for b2 in range(n)] for a in range(n)]
                 dstart = [dists[sidx].get(bidx[a], 1e9) for a in range(n)]
-                prec, last = boss_precedence(mapid, bl, blist, report)
+                prec, last = boss_precedence(mapid, bl, blist, report, R.get('prec', ()))
                 seq = order_bosses(n, dstart, dist, sorted(prec), last)
                 # assemble polyline
                 poly = []
@@ -922,7 +946,7 @@ def build(D, fixups):
                         poly.extend(seg)
                     stops.append(len(poly))  # 1-based index into poly of this boss
                     cur = tgt
-                routes.append({'name': R['name'], 'hard': R.get('hard'), 'diffs': R.get('diffs'), 'faction': R.get('faction'), 'start': R['start'], 'order': [blist.index(bl[k]) + 1 for k in seq],
+                routes.append({'name': R['name'], 'hard': R.get('hard'), 'gate': R.get('gate'), 'diffs': R.get('diffs'), 'faction': R.get('faction'), 'start': R['start'], 'order': [blist.index(bl[k]) + 1 for k in seq],
                                'at': {i + 1: R['at'][b['name']] for i, b in enumerate(blist)
                                       if b['name'] in R.get('at', {}) and any(x['name'] == b['name'] for x in R['bosses'])},
                                'poly': poly, 'stops': stops, 'tele': tele_idx, 'length': total})
@@ -945,6 +969,8 @@ def build(D, fixups):
                 e['friendly'] = True
             if (mapid, b['name']) in cfg.KILL_YELLS:
                 e['yells'] = [t for ref in cfg.KILL_YELLS[(mapid, b['name'])] for t in texts.get(ref, [])]
+            if b['name'] in cfg.GATES.get(mapid, {}):
+                e['gate'] = cfg.GATES[mapid][b['name']]
             if (mapid, b['name']) in cfg.BOSS_RADIUS:
                 e['r'] = cfg.BOSS_RADIUS[(mapid, b['name'])]
             if b['name'] in fpos:
@@ -959,7 +985,7 @@ def build(D, fixups):
                 report.append('BOSS-PATROL %d %s %s %d pts' % (mapid, m[5], b['name'], len(b['patrol'])))
             inst['bosses'].append(e)
         for R in routes:
-            inst['routes'].append({'name': R['name'], 'faction': R.get('faction'), 'hard': R.get('hard'),
+            inst['routes'].append({'name': R['name'], 'faction': R.get('faction'), 'hard': R.get('hard'), 'gate': R.get('gate'),
                                    'diffs': R.get('diffs'), 'order': R['order'],
                                    'stops': R['stops'], 'tele': R['tele'], 'teleText': R.get('teleText') or {},
                                    'hints': R.get('hints') or {},
@@ -967,7 +993,8 @@ def build(D, fixups):
                                    'path': [(p[0], p[1], floor_of(p)) for p in R['poly']],
                                    'length': R['length']})
             report.append('ROUTE %d %-28s %-14s len=%6.0f pts=%3d order=%s' % (
-                mapid, m[5][:28], (R['name'] or '')[:14], R['length'], len(R['poly']),
+                mapid, m[5][:28], ((R['name'] or '') + (' gate=' + R['gate'] if R.get('gate') else ''))[:14],
+                R['length'], len(R['poly']),
                 ' > '.join(blist[i - 1]['name'] for i in R['order'])))
         boss_npcs = {n for b in blist for n in b['npcs']}
         boss_npcs |= {d for n in list(boss_npcs) if n in ct for d in ct[n][1:4] if d}
@@ -1169,15 +1196,20 @@ def write_lua(out, path, head=None, open_line='ns.Instances = {', close_line='}'
                 parts.append('hx=%s, hy=%s, hz=%s, hf=%d' % (f1(p[0]), f1(p[1]), f1(p[2]), b['hfloor']))
             if b.get('patrol'):
                 parts.append('patrol={%s}' % ','.join('%s,%s' % (f1(x), f1(y)) for x, y in b['patrol']))
+            if b.get('gate'):
+                g = b['gate']
+                parts.append('gate={items={%s}, done={%s}, text=%s}' % (
+                    ','.join(map(str, g['items'])), ','.join(map(str, g['done'])), lua_str(g['text'])))
             L.append('   {%s},' % ', '.join(parts))
         L.append('  },')
         L.append('  routes={')
         for R in I['routes']:
             pts = ','.join('%s,%s,%d' % (f1(p[0]), f1(p[1]), p[2]) for p in R['path'])
-            L.append('   {%s%s%s%sorder={%s}, stops={%s},%s length=%d,' % (
+            L.append('   {%s%s%s%s%sorder={%s}, stops={%s},%s length=%d,' % (
                 ('name=%s, ' % lua_str(R['name'])) if R['name'] else '',
                 ('faction=%s, ' % lua_str(R['faction'])) if R.get('faction') else '',
                 'hard=true, ' if R.get('hard') else '',
+                ('gate=%s, ' % lua_str(R['gate'])) if R.get('gate') else '',
                 ('diffs=%d, ' % R['diffs']) if R.get('diffs') else '',
                 ','.join(map(str, R['order'])), ','.join(map(str, R['stops'])),
                 (' tele={%s},' % ','.join(map(str, R['tele']))) if R['tele'] else '', R['length']))
