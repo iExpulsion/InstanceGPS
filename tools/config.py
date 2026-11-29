@@ -327,7 +327,9 @@ _READY = 'Talk to Barrett Ramsey: "We are ready!" '
 # saves a lot. The navmesh can't tell a ledge from a railing too high to jump: each drop a route takes gets
 # DROP_HINT and a DROP-USED report line, and one found wrong in game goes in NO_DROPS {map: [(x, y, radius)]}.
 # DROP_MAX stays under fall damage (the Pit of Fangs' ~13 yd ledge in Wailing Caverns does none).
-DROP_ROUTES = True
+# off (2026-11-29): the navmesh has no walls, so a wall with a lower room behind it reads as a ledge (Scholomance's
+# library, "12.9 yd" into Jandice's room); back on once each drop is checked for a clear way down
+DROP_ROUTES = False
 DROP_MAX = 14.0
 DROP_PENALTY = 40.0
 DROP_HINT = 'Drop down the ledge'
