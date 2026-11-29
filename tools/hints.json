@@ -390,7 +390,7 @@
      "x": 325.1,
      "y": 93.6,
      "z": 101.6,
-     "hint": "Optional: use the Blood of Innocents on the Brazier of the Herald to summon Kirtonos."
+     "hint": "Optional: use the Blood of Innocents on the Brazier of the Herald to summon Kirtonos. Jandice Barov drops it."
     }
    ],
    "source": "smart_scripts 175564 (Brazier of the Herald, guid 43208, lock 1179) on activate -> instance data 0 IN_PROGRESS -> instance_scholomance.cpp summons Kirtonos 10506 at (315.03,70.54,102.15). No static Kirtonos spawn. Lock 1179 assumed = Blood of Innocents (quest 'Kirtonos the Herald'); not verified (no Lock.dbc).",
@@ -2622,6 +2622,12 @@
    "before": "High Priestess Arlokk",
    "after": "Hakkar",
    "source": "notes (Hakkar's Power per living priest)"
+  },
+  {
+   "map": 289,
+   "before": "Jandice Barov",
+   "after": "Kirtonos the Herald",
+   "source": "creature_loot_template 10503: Blood of Innocents 13523 at 100%, no quest needed; it summons Kirtonos at the Brazier of the Herald"
   }
  ],
  "dropped": [
