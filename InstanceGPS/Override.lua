@@ -78,10 +78,13 @@ end
 
 -- A route as a list of points, each carrying what happens there (boss stops, a teleport to the
 -- next point, a hint), so points can be added and removed without stale indices.
-local function ToPoints(route)
+local function ToPoints(route, inst)
 	local pts, p = {}, route.path
+	-- each vertex's walkable graph node from the build; points the module adds get theirs in game (Nav.lua)
+	local vn = DN.VertexNodes(inst, route)
+	if vn and #vn ~= #p / 3 then vn = nil end
 	for i = 1, #p / 3 do
-		pts[i] = { x = p[i * 3 - 2], y = p[i * 3 - 1], f = p[i * 3] }
+		pts[i] = { x = p[i * 3 - 2], y = p[i * 3 - 1], f = p[i * 3], node = vn and vn[i] }
 	end
 	for k, bi in ipairs(route.order) do
 		local v = pts[route.stops[k]]
@@ -109,9 +112,11 @@ local function FromPoints(route, pts, remap)
 		if v.stops and #v.stops > 0 then last = i end
 	end
 	local path, order, stops, tele, teleText, hints, length = {}, {}, {}, {}, {}, {}, 0
+	local vnode = {}
 	for i = 1, last do
 		local v = pts[i]
 		path[#path + 1], path[#path + 2], path[#path + 3] = v.x, v.y, v.f
+		vnode[i] = v.node or 0
 		for _, bi in ipairs(v.stops or {}) do
 			local nb = remap[bi]
 			if nb then
@@ -125,6 +130,7 @@ local function FromPoints(route, pts, remap)
 	end
 	route.path, route.order, route.stops, route.tele = path, order, stops, tele
 	route.teleText, route.hints, route.length = teleText, hints, math.floor(length + 0.5)
+	route.vnode = vnode
 end
 
 local function StopIndex(pts, bi)
@@ -173,7 +179,7 @@ local function InsertSpur(pts, bi, b, lo, hi)
 		return
 	end
 	-- the way back to the route takes over whatever started at the point (a teleport)
-	local back = { x = at.x, y = at.y, f = at.f, tele = at.tele, teleText = at.teleText }
+	local back = { x = at.x, y = at.y, f = at.f, tele = at.tele, teleText = at.teleText, node = at.node }
 	at.tele, at.teleText = nil, nil
 	table.insert(pts, m + 1, stop)
 	table.insert(pts, m + 2, back)
@@ -223,7 +229,7 @@ local function ApplyInstance(inst, t)
 	local byName = {}
 	for i, b in ipairs(inst.bosses) do byName[b.name] = i end
 	local routes = {}
-	for r, route in ipairs(inst.routes) do routes[r] = ToPoints(route) end
+	for r, route in ipairs(inst.routes) do routes[r] = ToPoints(route, inst) end
 	local removed, moved, added = {}, {}, {}
 	for name, v in pairs(t.bosses or {}) do
 		local bi = byName[name]
@@ -336,6 +342,8 @@ local function ApplyInstance(inst, t)
 	inst.routes = keep
 end
 
+local GRAPH_FIELDS = { "graph", "graphGrid", "graphEdges", "graphAt", "graphMasks" }
+
 function DN:ApplyOverrides(instances)
 	for _, o in ipairs(self.overrides) do
 		for mapId, t in pairs(o.data) do
@@ -344,6 +352,11 @@ function DN:ApplyOverrides(instances)
 			else
 				if t.built then
 					if t.built.format == DATA_FORMAT then
+						-- the module's routes walk the base instance's graph (build.py leaves it out of Routes.lua)
+						local base = instances[mapId]
+						if base and not t.built.graph then
+							for _, k in ipairs(GRAPH_FIELDS) do t.built[k] = base[k] end
+						end
 						instances[mapId] = t.built
 					else
 						self:Print("%s's routes don't match this version of InstanceGPS; update both to the same release.", o.name)

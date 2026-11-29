@@ -232,6 +232,7 @@ def nav_routes(M, mapid, m, routes_in, blist, go_by_map, got, report, order_boss
                         label=t[3] if len(t) > 3 else None)
     for pos, radius, req in cfg.DOORS.get(mapid, []):
         R0.add_door(pos, radius, req)
+    M.router = R0   # its teleports, walk links and bridges, for navgraph.py
     walls = centre.Walls(M) if cfg.CENTRE_PATHS else None
     routes = []
     for R in routes_in:

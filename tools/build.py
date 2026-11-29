@@ -18,7 +18,7 @@ import collections, heapq, itertools, json, math, os, random, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import dbc, maptex, navmesh, navroute, patrols, paths, wmofloors, sqlparse as sp
+import dbc, maptex, navgraph, navmesh, navroute, patrols, paths, wmofloors, sqlparse as sp
 import config as cfg
 import overlay
 
@@ -992,8 +992,93 @@ def build(D, fixups):
                     inst['levelPts'].append((p[0], p[1], p[2], mask))
         if inst['patrols']:
             report.append('PATROLS %d %s %d' % (mapid, m[5], len(inst['patrols'])))
+        # the walkable graph the addon tracks the player's layer on (navgraph.py)
+        if navm is not None and navm.ok and routes:
+            G = navgraph.build(navm, routes, floor_of)
+            inst['graph'] = {'nodes': G['nodes'], 'edges': G['edges']}
+            for IR, vn in zip(inst['routes'], G['vnode']):
+                IR['vnode'] = vn
+            report.append('GRAPH %d %-28s nodes=%5d edges=%5d kb=%6.1f stacked=%4d nonode=%d' % (
+                mapid, m[5][:28], len(G['nodes']), len(G['edges']), graph_kb(inst), G['stacked'], G['nonode']))
         out[mapid] = inst
+    graphs = [I for I in out.values() if I.get('graph')]
+    if graphs:
+        report.append('GRAPH TOTAL instances=%d nodes=%d edges=%d kb=%.1f' % (
+            len(graphs), sum(len(I['graph']['nodes']) for I in graphs), sum(len(I['graph']['edges']) for I in graphs),
+            sum(graph_kb(I) for I in graphs)))
     return out, report
+
+
+def graph_kb(I):
+    """What an instance's graph and route vertex nodes add to Data.lua, in KB."""
+    fields, width = graph_fields(I['graph'])
+    chars = sum(len(v) + 12 for v in fields.values())
+    chars += sum(width * len(R.get('vnode') or ()) + 12 for R in I['routes'])
+    return chars / 1024.0
+
+
+GRAPH_CELL = navgraph.CELL
+GRAPH_DIRS = [(1, 0), (1, 1), (0, 1), (1, -1)]   # the neighbor cells a node's grid bits name, highest bits first
+
+
+def packw(values, width, offset=0):
+    """Whole numbers in `width` characters each, plus `offset` (Nav.lua reads them back)."""
+    out = []
+    for v in values:
+        n = int(v) + offset
+        if not 0 <= n < 64 ** width:
+            raise ValueError('%d does not fit %d characters' % (v, width))
+        out.append(''.join(PACK_ALPHABET[n // 64 ** k % 64] for k in range(width - 1, -1, -1)))
+    return ''.join(out)
+
+
+def graph_fields(G):
+    """An instance's walkable graph as Data.lua fields, and the width of a node number.
+    graph: per node x, y, z (whole yards from graphAt's corner, 2 characters each, 3 where the instance spans 4,096
+    yards: Icecrown Citadel) and its level mask's index in graphMasks (1 character, 2 past 64 masks). graphGrid: per
+    node 12 bits, 3 per neighbor cell in GRAPH_DIRS order: which node of that cell (1-7, in node order) it shares an
+    edge with. graphEdges: the edges that leaves out, node pairs (a, b), b negative for one way. graphAt: x0, y0, z0,
+    node number width (vnode and graphEdges), mask index width, coordinate width."""
+    nodes, edges = G['nodes'], G['edges']
+    n = len(nodes)
+    width = 2 if n < 2048 else 3
+    xs = [int(math.floor(p[0])) for p in nodes]
+    ys = [int(math.floor(p[1])) for p in nodes]
+    zs = [int(math.floor(p[2])) for p in nodes]
+    x0, y0, z0 = min(xs), min(ys), min(zs)
+    span = max(max(xs) - x0, max(ys) - y0, max(zs) - z0)
+    coord_width = 2 if span < 64 ** 2 else 3
+    masks = sorted({p[3] for p in nodes})
+    mask_width = 1 if len(masks) <= 64 else 2
+    mi = {m: i for i, m in enumerate(masks)}
+    cells = [(x // int(GRAPH_CELL), y // int(GRAPH_CELL)) for x, y in zip(xs, ys)]
+    in_cell = collections.defaultdict(list)
+    for i, c in enumerate(cells):
+        in_cell[c].append(i)
+    layer = {i: k + 1 for ns in in_cell.values() for k, i in enumerate(ns)}
+    grid, other = [0] * n, []
+    for a, b in edges:
+        placed = False
+        if b > 0:
+            for u, v in ((a - 1, b - 1), (b - 1, a - 1)):
+                d = (cells[v][0] - cells[u][0], cells[v][1] - cells[u][1])
+                if d in GRAPH_DIRS and layer[v] <= 7:
+                    shift = 3 * (3 - GRAPH_DIRS.index(d))
+                    if not (grid[u] >> shift) & 7:
+                        grid[u] |= layer[v] << shift
+                        placed = True
+                        break
+        if not placed:
+            other.append((a, b))
+    fields = {
+        'graph': ''.join(packw((x - x0, y - y0, z - z0), coord_width) + packw((mi[p[3]],), mask_width)
+                         for x, y, z, p in zip(xs, ys, zs, nodes)),
+        'graphGrid': packw(grid, 2),
+        'graphEdges': packw([v for e in other for v in e], width, 64 ** width // 2),
+    }
+    fields['graphAt'] = '{%d,%d,%d,%d,%d,%d}' % (x0, y0, z0, width, mask_width, coord_width)
+    fields['graphMasks'] = '{%s}' % ','.join(str(m) for m in masks)
+    return fields, width
 
 
 # ----------------------------------------------------------------------------- lua
@@ -1103,6 +1188,9 @@ def write_lua(out, path, head=None, open_line='ns.Instances = {', close_line='}'
             if R.get('at'):
                 L.append('    at={%s},' % ', '.join('[%d]={%s,%s,%s,%d}' % (i, f1(p[0]), f1(p[1]), f1(p[2]), p[3])
                                                     for i, p in sorted(R['at'].items())))
+            if R.get('vnode') and I.get('graph'):
+                width = 2 if len(I['graph']['nodes']) < 2048 else 3
+                L.append('    vnode="%s",' % packw(R['vnode'], width, 64 ** width // 2))
             L.append('    path={%s}},' % pts)
         L.append('  },')
         if I.get('patrols'):
@@ -1111,6 +1199,11 @@ def write_lua(out, path, head=None, open_line='ns.Instances = {', close_line='}'
         if I.get('levelPts'):
             # masks go in without the offset: Karazhan's reach 250,582
             L.append('  levelPts="%s",' % pack([v for p in I['levelPts'] for v in (p[0], p[1], p[2], p[3] - PACK_OFFSET)]))
+        if I.get('graph'):
+            fields, _ = graph_fields(I['graph'])
+            for k in ('graph', 'graphGrid', 'graphEdges'):
+                L.append('  %s="%s",' % (k, fields[k]))
+            L.append('  graphAt=%s, graphMasks=%s,' % (fields['graphAt'], fields['graphMasks']))
         L.append(' },')
     L.append(close_line)
     L.extend(tail or [])
@@ -1169,6 +1262,11 @@ if __name__ == '__main__':
         import achstats
         achstats.attach(out, STOCK_DBC, report)
         attach_expansions(out, sys.argv[sys.argv.index('--dbc') + 1] if '--dbc' in sys.argv else DBC)
+        # a module's routes take the base instance's graph in game, their vertices placed by tracking (Nav.lua)
+        for I in out.values():
+            I.pop('graph', None)
+            for R in I['routes']:
+                R.pop('vnode', None)
         path, maps = overlay.write_module(out, ov, write_lua)
         print('\n'.join(r for r in report if not r.startswith(('ROUTE', 'NO-STAT', 'UNUSED-STAT'))))
         print('\n'.join(r for r in report if r.startswith('ROUTE')))

@@ -50,6 +50,7 @@ class NavMesh:
     def __init__(self, mmap_dir, mapid):
         self.polys = []
         self.walls = []   # boundary edges (Recast coords), for keeping paths off walls
+        self.wall_poly = []   # the polygon each of those edges belongs to
         self.tiles = {}
         files = sorted(glob.glob(os.path.join(mmap_dir, '%03d*.mmtile' % mapid)))
         self.ok = bool(files)
@@ -95,6 +96,7 @@ class NavMesh:
                 a, c = p.verts[e], p.verts[(e + 1) % n]
                 if nei == 0:
                     self.walls.append((a, c))   # no neighbour across this edge: a wall or drop-off
+                    self.wall_poly.append(base + i)
                     continue
                 if nei & EXT_LINK:
                     ext.append((base + i, a, c, tx, ty, nei & 0xff))
@@ -331,6 +333,7 @@ class NavMesh:
             mid = ((a[0] + c[0]) / 2, (a[2] + c[2]) / 2)
             if all(math.hypot(mid[0] - px, mid[1] - pz) > reach + 6 for px, pz in portals):
                 self.walls.append((a, c))
+                self.wall_poly.append(me)
         return len(p.links)
 
     def neighbours(self, i):

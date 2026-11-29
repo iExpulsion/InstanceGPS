@@ -123,6 +123,7 @@ end
 local PACK_ALPHABET, PACK_OFFSET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/", 20000
 local PACK_VALUE = {}
 for i = 1, #PACK_ALPHABET do PACK_VALUE[PACK_ALPHABET:byte(i)] = i - 1 end
+DN.PACK_VALUE = PACK_VALUE
 
 -- The build's packed whole numbers (tools/build.py pack), three characters each
 function DN.Unpack(packed)
@@ -133,6 +134,28 @@ function DN.Unpack(packed)
 		out[n] = PACK_VALUE[a] * 4096 + PACK_VALUE[b] * 64 + PACK_VALUE[c] - PACK_OFFSET
 	end
 	return out
+end
+
+-- Whole numbers packed in `width` characters each, less `offset` (tools/build.py packw)
+function DN.UnpackWidth(packed, width, offset)
+	local out, n = {}, 0
+	for i = 1, #packed, width do
+		local v = 0
+		for k = i, i + width - 1 do v = v * 64 + PACK_VALUE[packed:byte(k)] end
+		n = n + 1
+		out[n] = v - offset
+	end
+	return out
+end
+
+-- A route's vertex nodes on its instance's walkable graph (route.vnode, packed by the build), or nil
+function DN.VertexNodes(inst, route)
+	local vn, at = route.vnode, inst.graphAt
+	if type(vn) == "string" then
+		vn = at and DN.UnpackWidth(vn, at[4], 64 ^ at[4] / 2) or nil
+		route.vnode = vn
+	end
+	return vn
 end
 
 -- An instance's spawn points with their levels, { x, y, z, mask, ... }, unpacked when first asked for
