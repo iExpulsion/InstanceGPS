@@ -34,9 +34,13 @@ local function before(a, b)
 	return ia ~= nil and ib ~= nil and ia < ib
 end
 
--- the build ships one gate with three variants
+-- the build ships one gate with three variants (beside their shortcut twins)
+local plain = 0
+for _, r in ipairs(inst.routes) do
+	if not r.shortcut then plain = plain + 1 end
+end
 print("data:", kirtonos.gate ~= nil and kirtonos.gate.items[1] == BLOOD and kirtonos.gate.done[1] == QUEST
-	and #inst.routes == 3)
+	and plain == 3)
 
 -- solo, no Blood, quest not done: Kirtonos left off, the turned-in quests asked for on entry
 MOCK.Fire("PLAYER_ENTERING_WORLD"); MOCK.Tick(0.2)

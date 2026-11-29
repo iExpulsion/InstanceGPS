@@ -68,7 +68,7 @@ class NavRouter:
             self.extra[pb][pa] = L
             self.kind[(pb, pa)] = ('bridge', ptb, pta)
 
-    def add_drops(self, mapid):
+    def add_drops(self, mapid, V):
         """Ledges down (config DROP_*), one hop per ledge and landing polygon pair, the shortest. A ledge whose
         landing is right at another ledge's edge is left out: the two make one longer fall (Ahn'kahet: 13.7 then
         13.5 yd), and their points bunch up for the arrow (Wailing Caverns)."""
@@ -81,11 +81,15 @@ class NavRouter:
             gx, gz = int(land[0] // 4), int(land[2] // 4)
             return any(math.hypot(e[0] - land[0], e[2] - land[2]) <= 4 and abs(e[1] - land[1]) <= 2
                        for i in (-1, 0, 1) for k in (-1, 0, 1) for e in edges.get((gx + i, gz + k), ()))
-        best = {}
+        best, walled = {}, set()
         for poly, edge, j, land in found:
             if chained(land):
                 continue
             wx, wy, _ = navmesh.rc_to_wow(edge)
+            # the navmesh has floors but no walls: the collision says whether the way down is open
+            if not V.drop_ok(navmesh.rc_to_wow(edge), navmesh.rc_to_wow(land)):
+                walled.add((poly, j))
+                continue
             blocked = any(math.hypot(wx - x, wy - y) <= r for x, y, r in cfg.NO_DROPS.get(mapid, ()))
             free = j not in self.M.polys[poly].links and j not in self.extra[poly]
             L = math.hypot(land[0] - edge[0], land[2] - edge[2])
@@ -96,7 +100,7 @@ class NavRouter:
             self.kind[(poly, j)] = ('bridge', edge, land)
             self.label[(poly, j)] = cfg.DROP_HINT
             self.drop[(poly, j)] = edge[1] - land[1]
-        return len(best)
+        return len(best), len(walled)
 
     def add_door(self, pos, radius, req):
         """A door that opens when `req` bosses are dead: close the navmesh polygons in it until then."""
@@ -273,7 +277,12 @@ def nav_routes(M, mapid, m, routes_in, blist, go_by_map, got, report, order_boss
     for pos, radius, req in cfg.DOORS.get(mapid, []):
         R0.add_door(pos, radius, req)
     if drops:
-        report.append('DROPS %s %d ledges' % (tag, R0.add_drops(mapid)))
+        import vmaps
+        V = vmaps.VMap(cfg.VMAPS_DIR, mapid)
+        if V.ok:
+            report.append('DROPS %s %d ledges, %d walled off' % ((tag,) + R0.add_drops(mapid, V)))
+        else:
+            report.append('DROPS %s none: no collision data for the map' % tag)
     M.router = R0   # its teleports, walk links and bridges, for navgraph.py
     walls = centre.Walls(M) if cfg.CENTRE_PATHS else None
     routes = []

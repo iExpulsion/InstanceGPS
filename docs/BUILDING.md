@@ -31,6 +31,10 @@ These folders are created by the build and aren't tracked: `cache/`, `dbc/`, `db
    ```
    docker run --rm -v azerothcore-wotlk_ac-client-data:/data -v "C:\azerothcore\mmaps:/out" alpine sh -c "cp /data/mmaps/* /out/"
    ```
+   **Optional: the collision geometry** (vmaps, from the same volume), for the shortcut routes that drop down ledges. The navmesh has floors but no walls, so each ledge it shows is checked against the collision for a clear way down (`tools/vmaps.py`, which needs `pip install numpy`). Set `AC_VMAPS` to it; without it the build makes no shortcut routes.
+   ```
+   docker run --rm -v azerothcore-wotlk_ac-client-data:/data -v "C:\azerothcore:/out" alpine sh -c "cp -r /data/vmaps /out/"
+   ```
 4. **The client's DBCs** (from `tools/`). `dbc/` gets what the client actually loads, `dbc_stock/` Blizzard's own copies without add-on patches:
    ```
    python extract.py ../dbc AreaTable.dbc AreaTrigger.dbc DungeonEncounter.dbc DungeonMap.dbc DungeonMapChunk.dbc FactionTemplate.dbc LFGDungeons.dbc Map.dbc TaxiPathNode.dbc WMOAreaTable.dbc WorldMapArea.dbc
@@ -50,7 +54,7 @@ The build prints a report. `NAV-BRIDGED` lines are straight hops where the navme
 
 Where to change things:
 
-- **`tools/config.py`:** wings, boss order rules, teleporters and when they unlock, passages the navmesh lacks (`WALK_LINKS`), places a route must pass before a boss (`BOSS_VIA`), escorts whose path the route follows (`ESCORTS`), hard-mode variants, bosses fought only with an item (`GATES`: three route variants the addon picks from the bags, the turned-in quests and the group) and position overrides, and the items a hint has the player use (`HINT_ITEMS`, written to `Data.lua` as `ns.HintItems` for the arrow's item button; the build stops if a hint it names is gone).
+- **`tools/config.py`:** wings, boss order rules, teleporters and when they unlock, passages the navmesh lacks (`WALK_LINKS`), places a route must pass before a boss (`BOSS_VIA`), escorts whose path the route follows (`ESCORTS`), hard-mode variants, shortcut routes (`DROP_*`, `NO_DROPS`: ledges to drop down, for the addon's experimental option), bosses fought only with an item (`GATES`: three route variants the addon picks from the bags, the turned-in quests and the group) and position overrides, and the items a hint has the player use (`HINT_ITEMS`, written to `Data.lua` as `ns.HintItems` for the arrow's item button; the build stops if a hint it names is gone).
 - **`tools/hints.json`:** event hints, each with its source in AzerothCore's scripts or database. A hint attaches to a boss, `after` a boss, or `any_order`.
 - **`tools/boss_fixups.json`:** positions of summoned bosses and kill rules for multi-creature fights.
 - **`tools/achstats.py`:** links between bosses and their kill statistics.

@@ -31,8 +31,19 @@ for _, b in ipairs(inst.bosses) do
 end
 for _, r in ipairs(inst.allRoutes or inst.routes) do
 	if (not r.faction or r.faction == faction) and not r.hard and (not r.diffs or r.diffs % (bit * 2) >= bit)
-		and (not r.gate or r.gate == gate) then
+		and (not r.gate or r.gate == gate) and not r.shortcut then
 		table.insert(mine, r)
+	end
+end
+-- DN_SHORTCUT=1: the shortcutRoutes option on, each route that has one swapped for its twin that drops off ledges
+if os.getenv("DN_SHORTCUT") then
+	DN.opt.shortcutRoutes = true
+	for i, r in ipairs(mine) do
+		for _, t in ipairs(inst.allRoutes or inst.routes) do
+			if t.shortcut and t.name == r.name and t.faction == r.faction and t.gate == r.gate and t.diffs == r.diffs then
+				mine[i] = t
+			end
+		end
 	end
 end
 local route = mine[tonumber(os.getenv("DN_ROUTE") or "1")]

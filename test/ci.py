@@ -23,6 +23,8 @@ CHECKS = [
     ("module options", "modules.lua", {},
      ["page:\ttrue", "checkbox:\ttrue", "dropdown:\ttrue", "late module:\ttrue", "modules test done"]),
     ("hard", "hard.lua", {}, ["cleared:\ttrue"]),
+    ("shortcut routes", "shortcut.lua", {},
+     ["off by default:\ttrue", "shortcut on:\ttrue", "back to plain:\ttrue", "shortcut test done"]),
     ("gate", "gate.lua", {},
      ["data:\ttrue", "skip:\ttrue", "tooltip:\ttrue", "fetch:\ttrue", "have:\ttrue", "carried, no note:\ttrue",
       "group keeps him:\ttrue", "bag updates garbage-free:\ttrue", "gate test done"]),

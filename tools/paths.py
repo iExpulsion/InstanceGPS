@@ -6,6 +6,7 @@ Set them with environment variables, or put the same names in tools/paths_local.
     MPQCLI = r"C:\Tools\mpqcli.exe"                     # https://github.com/TheGrayDot/mpqcli
     AC_WORLD_SQL = r"C:\azerothcore\world"              # the world tables, one <table>.sql each (BUILDING.md)
     AC_MMAPS = r"C:\azerothcore\mmaps"                  # the server's navmesh
+    AC_VMAPS = r"C:\azerothcore\vmaps"                  # its collision geometry (optional: shortcut routes)
 """
 import os, tempfile
 
@@ -31,6 +32,7 @@ WOW_DIR = _get("WOW_DIR")
 MPQCLI = _get("MPQCLI")
 AC_WORLD_SQL = _get("AC_WORLD_SQL")
 AC_MMAPS = _get("AC_MMAPS")
+AC_VMAPS = _get("AC_VMAPS")
 WOW_DATA = os.path.join(WOW_DIR, "Data") if WOW_DIR else None
 
 

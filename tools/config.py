@@ -259,6 +259,7 @@ import os as _os
 import paths as _paths
 USE_NAVMESH = True
 MMAPS_DIR = _paths.AC_MMAPS
+VMAPS_DIR = _paths.AC_VMAPS   # collision, to check ledge drops (DROP_ROUTES); without it no route drops
 NAV_SIMPLIFY_EPS = 1.5
 
 # Teleporter destinations that only open once bosses are dead (from the AzerothCore gossip
@@ -327,9 +328,10 @@ _READY = 'Talk to Barrett Ramsey: "We are ready!" '
 # saves a lot. The navmesh can't tell a ledge from a railing too high to jump: each drop a route takes gets
 # DROP_HINT and a DROP-USED report line, and one found wrong in game goes in NO_DROPS {map: [(x, y, radius)]}.
 # DROP_MAX stays under fall damage (the Pit of Fangs' ~13 yd ledge in Wailing Caverns does none).
-# off (2026-11-29): the navmesh has no walls, so a wall with a lower room behind it reads as a ledge (Scholomance's
-# library, "12.9 yd" into Jandice's room); back on once each drop is checked for a clear way down
-DROP_ROUTES = False
+# The navmesh has no walls, so a wall with a lower room behind it reads as a ledge (Scholomance's library, "12.9 yd"
+# into Jandice's room): each drop is checked against the collision (vmaps.VMap.drop_ok), and none without it. Drop
+# routes are extra "shortcut" routes for the addon's experimental option; the plain ones stay the default.
+DROP_ROUTES = True
 DROP_MAX = 14.0
 DROP_PENALTY = 40.0
 DROP_HINT = 'Drop down the ledge'

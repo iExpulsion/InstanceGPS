@@ -9,7 +9,7 @@ local MAP = 229
 local inst = NS.Instances[MAP]
 local lower, upper
 for _, r in ipairs(inst.routes) do
-	if r.name == "Lower" then lower = r elseif r.name == "Upper" then upper = r end
+	if r.name == "Lower" and not r.shortcut then lower = r elseif r.name == "Upper" and not r.shortcut then upper = r end
 end
 
 -- (heights as QuestGPS's data has them; the second is a made-up spawn by Highlord Omokk)

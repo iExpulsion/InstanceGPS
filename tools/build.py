@@ -847,22 +847,27 @@ def build(D, fixups):
                 return out, navm.router
             plain_rep = []
             routes, router = nav(False, plain_rep)
-            # with drops off ledges, kept only when no route gets longer to walk and they save something: a
-            # drop can lead the boss order astray (Blackfathom Deeps: a one-way drop the order counted on, the
-            # walk then needing a hop round)
-            rep = plain_rep
-            if cfg.DROP_ROUTES:
+            report.extend(plain_rep)
+            # Shortcut routes (the addon's experimental option): the same routes also dropping off ledges, added
+            # beside the plain ones, which stay the default. Kept only when no route gets longer to walk and they
+            # save something: a drop can lead the boss order astray (Blackfathom Deeps: a one-way drop the order
+            # counted on, the walk then needing a hop round).
+            if cfg.DROP_ROUTES and cfg.VMAPS_DIR:
                 drop_rep = []
-                dropped, drouter = nav(True, drop_rep)
+                dropped, _ = nav(True, drop_rep)
                 worse = len(dropped) != len(routes) or any(a['length'] > b['length'] + 1
                                                            for a, b in zip(dropped, routes))
                 saved = sum(b['length'] for b in routes) - sum(a['length'] for a in dropped)
+                report.extend(r for r in drop_rep if r.startswith(('DROPS ', 'DROP-USED')))
                 if not worse and saved > 1:
-                    routes, router, rep = dropped, drouter, drop_rep
+                    # only the routes a drop shortens; the addon swaps each for its twin (same name, faction,
+                    # difficulties and gate state)
+                    twins = [dict(a, shortcut=True) for a, b in zip(dropped, routes) if a['length'] < b['length'] - 1]
+                    routes = routes + twins
+                    report.append('SHORTCUTS %d %s %d routes, %.0f yd shorter' % (mapid, m[5], len(twins), saved))
                 elif any(r.startswith('DROP-USED') for r in drop_rep):
-                    rep.append('DROPS-KEPT-OUT %d %s (a route got longer or nothing saved: %+.0f yd)' % (
+                    report.append('DROPS-KEPT-OUT %d %s (a route got longer or nothing saved: %+.0f yd)' % (
                         mapid, m[5], -saved))
-            report.extend(rep)
             navm.router = router
         else:
             report.append('NONAVMESH %d %s (spawn graph used)' % (mapid, m[5]))
@@ -1006,7 +1011,8 @@ def build(D, fixups):
                 report.append('BOSS-PATROL %d %s %s %d pts' % (mapid, m[5], b['name'], len(b['patrol'])))
             inst['bosses'].append(e)
         for R in routes:
-            inst['routes'].append({'name': R['name'], 'faction': R.get('faction'), 'hard': R.get('hard'), 'gate': R.get('gate'),
+            inst['routes'].append({'name': R['name'], 'faction': R.get('faction'), 'hard': R.get('hard'),
+                                   'shortcut': R.get('shortcut'), 'gate': R.get('gate'),
                                    'diffs': R.get('diffs'), 'order': R['order'],
                                    'stops': R['stops'], 'tele': R['tele'], 'teleText': R.get('teleText') or {},
                                    'hints': R.get('hints') or {},
@@ -1014,7 +1020,8 @@ def build(D, fixups):
                                    'path': [(p[0], p[1], floor_of(p)) for p in R['poly']],
                                    'length': R['length']})
             report.append('ROUTE %d %-28s %-14s len=%6.0f pts=%3d order=%s' % (
-                mapid, m[5][:28], ((R['name'] or '') + (' gate=' + R['gate'] if R.get('gate') else ''))[:14],
+                mapid, m[5][:28], ((R['name'] or '') + (' gate=' + R['gate'] if R.get('gate') else '')
+                                   + (' shortcut' if R.get('shortcut') else ''))[:24],
                 R['length'], len(R['poly']),
                 ' > '.join(blist[i - 1]['name'] for i in R['order'])))
         boss_npcs = {n for b in blist for n in b['npcs']}
@@ -1226,10 +1233,11 @@ def write_lua(out, path, head=None, open_line='ns.Instances = {', close_line='}'
         L.append('  routes={')
         for R in I['routes']:
             pts = ','.join('%s,%s,%d' % (f1(p[0]), f1(p[1]), p[2]) for p in R['path'])
-            L.append('   {%s%s%s%s%sorder={%s}, stops={%s},%s length=%d,' % (
+            L.append('   {%s%s%s%s%s%sorder={%s}, stops={%s},%s length=%d,' % (
                 ('name=%s, ' % lua_str(R['name'])) if R['name'] else '',
                 ('faction=%s, ' % lua_str(R['faction'])) if R.get('faction') else '',
                 'hard=true, ' if R.get('hard') else '',
+                'shortcut=true, ' if R.get('shortcut') else '',
                 ('gate=%s, ' % lua_str(R['gate'])) if R.get('gate') else '',
                 ('diffs=%d, ' % R['diffs']) if R.get('diffs') else '',
                 ','.join(map(str, R['order'])), ','.join(map(str, R['stops'])),

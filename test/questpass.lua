@@ -10,8 +10,8 @@ local inst = NS.Instances[MAP]
 local route, legOf = nil, {}
 for _, r in ipairs(inst.routes) do
 	for k, bi in ipairs(r.order) do
-		if inst.bosses[bi].name == "Tendris Warpwood" then route = r end
-		legOf[inst.bosses[bi].name] = k
+		if inst.bosses[bi].name == "Tendris Warpwood" and not r.shortcut then route = r end
+		if not r.shortcut then legOf[inst.bosses[bi].name] = k end
 	end
 end
 local p = route.path

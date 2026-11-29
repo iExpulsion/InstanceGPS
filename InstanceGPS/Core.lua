@@ -34,6 +34,7 @@ local defaults = {
 	hudSize = 280, hudRange = 40, hudAlpha = 0.7, hudOffset = -30, hudHideCombat = true,
 	pathViewScale = 1,
 	hardModes = false,   -- hard-mode route variants (Obsidian Sanctum: Sartharion with the drakes up)
+	shortcutRoutes = false,   -- experimental: routes that drop down ledges where that saves a long way round
 	offHidesTracker = false,   -- where navigation is off (Instances page), hide the boss tracker too
 	patrols = true,      -- name the patrols the route crosses, under the arrow
 	-- with QuestGPS loaded (QuestGPS.lua): its quest objectives here as stops on the route, and a card on its
@@ -182,7 +183,8 @@ end
 --  * the ones for this difficulty, where the bosses differ (heroic-only Amanitar, Yor, ...);
 --  * where an instance has a hard-mode variant (Obsidian Sanctum: Sartharion with the drakes
 --    up), either the normal routes or the hard-mode ones, per the hardModes option;
---  * where a boss needs an item (a gate), the ones for the gate's state (DN:GateState).
+--  * where a boss needs an item (a gate), the ones for the gate's state (DN:GateState);
+--  * with the shortcutRoutes option, each route's twin that drops down ledges, where it has one.
 -- Outside the instance (the map overlay) the normal-difficulty routes are shown.
 local function FilterRoutes(inst)
 	local faction = UnitFactionGroup("player")
@@ -197,7 +199,7 @@ local function FilterRoutes(inst)
 		local routes = {}
 		for _, route in ipairs(inst.allRoutes) do
 			if (not route.faction or route.faction == faction) and (route.hard or false) == wantHard
-				and (not route.gate or route.gate == gate)
+				and (not route.gate or route.gate == gate) and not route.shortcut
 				and (not checkDiff or not route.diffs or route.diffs % (bit * 2) >= bit) then
 				table.insert(routes, route)
 			end
@@ -211,6 +213,17 @@ local function FilterRoutes(inst)
 		for _, route in ipairs(pick(false)) do
 			first = first or route.diffs
 			if route.diffs == first then table.insert(routes, route) end
+		end
+	end
+	-- the shortcutRoutes option: a route a drop off a ledge shortens has a twin built with it
+	if DN.opt and DN.opt.shortcutRoutes then
+		for i, route in ipairs(routes) do
+			for _, twin in ipairs(inst.allRoutes) do
+				if twin.shortcut and twin.name == route.name and twin.faction == route.faction and twin.hard == route.hard
+					and twin.gate == route.gate and twin.diffs == route.diffs then
+					routes[i] = twin
+				end
+			end
 		end
 	end
 	inst.routes = routes
