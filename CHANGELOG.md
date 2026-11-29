@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.7.0
+
+### Themes
+
+- **DragonUI:** With DragonUI installed, the **Theme** option on the General options page offers a DragonUI theme:
+  metal-framed windows on rock, red buttons, and DragonUI's own dropdowns, checkboxes and scroll bars.
+- **Cognac:** Scroll bars have a gold capsule for their thumb, and button labels sit centered on their plates.
+- **A Missing Theme Stays Picked:** If a theme you picked comes from another addon, such as DragonUI, and that addon
+  is off for a session, InstanceGPS draws its default theme meanwhile and goes back to yours once it's back.
+- **Themes from Other Addons:** Theme pack addons can add their own themes to the **Theme** option.
+
+### Menus
+
+- **Boss Tracker Menu:** The boss tracker's right-click menu grows to fit its longest entry, so long instance names
+  are no longer cut off. Dropdown menus fit their longest choice too.
+- **Dropdown Tooltips:** Hovering a dropdown shows its choice in a tooltip only when the choice is cut off.
+- **Option Tooltips:** The tooltips on the options pages are shorter.
+
 ## 1.6.0
 
 ### Bosses on Patrol
