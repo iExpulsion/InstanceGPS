@@ -1,4 +1,4 @@
--- Vendored from MaterialCraftUI v1.10.0-20-g33f1a4f. Change it there, then run tools/sync_style.py.
+-- Vendored from MaterialCraftUI v1.10.0-22-g07ba97f. Change it there, then run tools/sync_style.py.
 -- MIT License, Copyright (c) 2026 Expulsion: https://github.com/iExpulsion/MaterialCraftUI
 -- Cognac: gold-framed painted controls on dark glass. Load it after Style.lua and Atlas.lua;
 -- S.UseSkin("cognac") switches to it.
@@ -206,12 +206,11 @@ local function searchField(e)
 	end)
 end
 
--- The scroll bar: the painted rail, drawn wider than the bar and centered on it so its caps and groove read, and the
--- gold capsule for the thumb. Both keep their ends (art rows per end) and stretch their middles.
-local RAIL_W, THUMB_W, THUMB_H = 12, 8, 40
-local RAIL_CAP, THUMB_CAP = 20, 26
--- the thumb's shade at rest and while hovered
-local THUMB_REST, THUMB_LIT = 0.8, 1
+-- The scroll bar: a faint flat track and the gold capsule for the thumb, drawn wider than the bar and centered on
+-- it, its pointed ends (art rows per end) kept and its middle stretched. A painted rail beside a list's own gold
+-- border read as a second frame (2026-11-28), so the track stays flat. Hovered, an added copy lights the capsule.
+local THUMB_W, THUMB_H, THUMB_CAP = 10, 40, 26
+local THUMB_GLOW = 0.35
 
 -- Three textures standing a piece up along `host`, `w` wide: its ends `cap` art rows each at the piece's scale, the
 -- middle stretched between them.
@@ -236,18 +235,21 @@ local function column(owner, host, layer, piece, cap, w)
 end
 
 local function scrollBar(bar)
-	bar.rail = column(bar, bar, "BACKGROUND", "scroll_track", RAIL_CAP, RAIL_W)
+	bar.track = S.Solid(bar, "BACKGROUND", S.colors.scrollTrack)
+	bar.track:SetAllPoints()
 	-- the slider moves its own thumb texture, which stays invisible; the capsule is drawn along it
 	bar:SetThumbTexture("Interface\\Buttons\\WHITE8X8")
 	local thumb = bar:GetThumbTexture()
 	thumb:SetSize(bar:GetWidth() or 6, THUMB_H)
 	thumb:SetAlpha(0)
 	bar.thumbParts = column(bar, thumb, "ARTWORK", "scroll_thumb", THUMB_CAP, THUMB_W)
+	bar.thumbGlow = column(bar, thumb, "OVERLAY", "scroll_thumb", THUMB_CAP, THUMB_W)
+	for i = 1, 3 do bar.thumbGlow[i]:SetBlendMode("ADD") end
 end
 
 local function paintScrollBar(bar, hovered)
-	local v = hovered and THUMB_LIT or THUMB_REST
-	for i = 1, 3 do bar.thumbParts[i]:SetVertexColor(v, v, v) end
+	local a = hovered and THUMB_GLOW or 0
+	for i = 1, 3 do bar.thumbGlow[i]:SetAlpha(a) end
 end
 
 S.RegisterSkin("cognac", {
