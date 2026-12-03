@@ -321,24 +321,46 @@ function DN:MapLevel(inst)
 	return level
 end
 
--- Player world position inside the current instance: x, y, floor (nil when unknown).
+-- The player's exact x, y and height in the current instance, from GetPlayerWorldPosition() (x, y, z, map ID), which a
+-- client patch can add; nil without it, as on a stock client, or on another map
+function DN:WorldPosition()
+	local x, y, z, map
+	if self.inst and GetPlayerWorldPosition then
+		x, y, z, map = GetPlayerWorldPosition()
+	end
+	if map and map == self.inst.mapId then return x, y, z end
+end
+
+-- The player's x, y and level read from the dungeon map; nil when it shows another map or has no position
+function DN:MapPosition(inst)
+	local shown = WorldMapFrame and WorldMapFrame:IsShown()
+	local file = shown and GetMapInfo()
+	-- don't fight the user over the displayed map; only read it when it shows our map
+	local ours = not shown or (file and inst.file and file:lower() == inst.file:lower())
+	if not shown then SetMapToCurrentZone() end
+	local mx, my
+	if ours then mx, my = GetPlayerMapPosition("player") end
+	if mx and (mx ~= 0 or my ~= 0) then
+		local level = self:MapLevel(inst)
+		local x, y = self:MapToWorld(inst, level, mx, my)
+		return x, y, level
+	end
+end
+
+-- Updates the player's world position inside the current instance: px, py, pfloor (the map level) and pz (the height,
+-- nil without GetPlayerWorldPosition). Returns whether there's a position; with no new one, the last stands.
 function DN:UpdatePlayerPosition()
 	local inst = self.inst
-	if not inst then self.px = nil return end
-	if WorldMapFrame and WorldMapFrame:IsShown() then
-		-- don't fight the user over the displayed map; only read it when it shows our map
-		local file = GetMapInfo()
-		if not file or not inst.file or file:lower() ~= inst.file:lower() then return self.px ~= nil end
+	if inst then
+		local x, y, level = self:MapPosition(inst)
+		local wx, wy, wz = self:WorldPosition()
+		if wx or x then
+			self.px, self.py, self.pz, self.pfloor = wx or x, wy or y, wz, level
+		end
 	else
-		SetMapToCurrentZone()
+		self.px = nil
 	end
-	local mx, my = GetPlayerMapPosition("player")
-	if not mx or (mx == 0 and my == 0) then return self.px ~= nil end
-	local level = self:MapLevel(inst)
-	local x, y = self:MapToWorld(inst, level, mx, my)
-	if not x then return false end
-	self.px, self.py, self.pfloor = x, y, level
-	return true
+	return self.px ~= nil
 end
 
 -------------------------------------------------------------------------------- run state

@@ -15,6 +15,14 @@ local function place(x, y, f)
 	MOCK.level = f + (inst.terrain and 1 or 0)
 	MOCK.mx, MOCK.my = DN:WorldToMap(inst, f, x, y)
 end
+-- DN_HEIGHT=1: a client with GetPlayerWorldPosition, at the height of the route point's node (no position where it has
+-- none)
+local function placeHeight(route, i, x, y)
+	local G = os.getenv("DN_HEIGHT") and DN.Graph(inst)
+	local vn = G and DN.VertexNodes(inst, route)
+	local z = vn and vn[i] and G.z[vn[i]]
+	GetPlayerWorldPosition = z and function() return x, y, z, MAP end or nil
+end
 local function guid(npc) return ("0xF130%06X%06X"):format(npc, math.random(1, 99999)) end
 
 MOCK.Fire("PLAYER_LOGIN")
@@ -75,6 +83,7 @@ local problems = 0
 for i = 1, n do
 	local x, y, f = p[(i - 1) * 3 + 1], p[(i - 1) * 3 + 2], p[(i - 1) * 3 + 3]
 	place(x, y, f)
+	placeHeight(route, i, x, y)
 	MOCK.now = MOCK.now + 20
 	MOCK.Tick(0.2)
 	local w = DN.wp

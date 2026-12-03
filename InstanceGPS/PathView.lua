@@ -16,11 +16,14 @@ local pts, nPts, endKind = {}, 0, nil
 -- player position at frame rate (the core only samples it every 0.1 s)
 local function PlayerPos()
 	local inst, px, py = DN.inst, DN.px, DN.py
-	if not inst or not px or (WorldMapFrame and WorldMapFrame:IsShown()) then return px, py end
-	local mx, my = GetPlayerMapPosition("player")
-	if not mx or (mx == 0 and my == 0) then return px, py end
-	local x, y = DN:MapToWorld(inst, DN.pfloor or 0, mx, my)
-	return x or px, y or py
+	local x, y = DN:WorldPosition()
+	if inst and px and not x and not (WorldMapFrame and WorldMapFrame:IsShown()) then
+		local mx, my = GetPlayerMapPosition("player")
+		if mx and (mx ~= 0 or my ~= 0) then
+			x, y = DN:MapToWorld(inst, DN.pfloor or 0, mx, my)
+		end
+	end
+	return px and x or px, px and y or py
 end
 
 local function Refresh(px, py, maxLen)

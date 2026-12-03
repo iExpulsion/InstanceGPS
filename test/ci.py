@@ -63,6 +63,9 @@ CHECKS = [
       "never took the corridor overhead:\ttrue", "way back:\ttrue", "way back walks the graph:\ttrue",
       "drop found:\ttrue", "fall followed:\ttrue", "lost, found lower:\ttrue", "graph ticks garbage-free:\ttrue",
       "tower passes kept:\ttrue", "scholomance passes kept:\ttrue", "traced vertex nodes:\ttrue", "graph test done"]),
+    ("player height", "height.lua", {},
+     ["layers told apart:\ttrue", "stacked places found:\ttrue", "moved straight up:\ttrue",
+      "no map position:\ttrue", "other map ignored:\ttrue", "height ticks garbage-free:\ttrue", "height test done"]),
     ("picked boss", "pickboss.lua", {},
      ["picked bosses walk short:\ttrue", "dots follow the way back:\ttrue", "pickboss test done"]),
     ("overrides", "overrides.lua", OVERRIDE,
@@ -108,13 +111,15 @@ for name, test, env, wants in CHECKS:
         print("\n".join("      " + p for p in problems[:10]))
         print(out[-2000:])
 
-code, out = run(["suite.py"])
-m = re.search(r"runs (\d+) with problems (\d+)", out)
-if code or not m or m.group(2) != "0":
-    failed.append("suite.py")
-    print("FAIL  suite.py\n" + out[-4000:])
-else:
-    print("ok    suite.py (%s route walks)" % m.group(1))
+# every route walked, then again with the player's height known
+for label, env in (("suite.py", {}), ("suite.py with height", {"DN_HEIGHT": "1"})):
+    code, out = run(["suite.py"], env)
+    m = re.search(r"runs (\d+) with problems (\d+)", out)
+    if code or not m or m.group(2) != "0":
+        failed.append(label)
+        print("FAIL  %s\n" % label + out[-4000:])
+    else:
+        print("ok    %s (%s route walks)" % (label, m.group(1)))
 
 code, out = run(["patrols.py"])
 if code or "\tfalse" in out or "patrols test done" not in out:

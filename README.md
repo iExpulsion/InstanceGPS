@@ -20,6 +20,8 @@ The 3.3.5 client has no maps for Classic and Burning Crusade instances, and with
 
 Without a map patch, everything works in Wrath instances. In Classic and Burning Crusade instances you still get the boss tracker, run timer and kill counts, and the arrow says it needs the map patch.
 
+If your client has a patch that adds a `GetPlayerWorldPosition()` function (returning `x, y, z` and the map ID), InstanceGPS uses it: it then always knows which floor you're on, and the arrow works without a map patch too.
+
 InstanceGPS doesn't need any other addons or libraries.
 
 ### Other Addons

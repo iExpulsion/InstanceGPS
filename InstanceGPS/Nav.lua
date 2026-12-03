@@ -160,10 +160,19 @@ end
 -- The node nearest (x, y) in 2D on level lv among `from` and the nodes up to `hops` steps out from it (along
 -- out-edges: a drop goes one way). A node far below `from` counts DROP_WEIGHT yards farther for each yard it lies
 -- lower, so a drop is followed once the player is past the ledge, not wherever the layer below is a yard nearer.
--- Returns it and its squared distance (nil, huge for none). Leaves the nodes it reached in G.queue[1..count], the
--- third return.
+-- With the player's height pz, nodes count farther by how far they are from it instead (HeightOff). Returns it and its
+-- squared distance (nil, huge for none). Leaves the nodes it reached in G.queue[1..count], the third return.
 local DROP_WEIGHT, DROP_FREE = 0.5, 3
-local function NearFrom(G, from, x, y, lv, hops)
+-- A node's height is its cell's mean, so on stairs the player is a few yards off it
+local HEIGHT_WEIGHT, HEIGHT_FREE = 2, 3
+local HEIGHT_LOST = 9       -- yards: a node this far from the player's height isn't their layer
+local HEIGHT_RETRY = 6      -- yards to move before looking for a better layer again (in the air there's none)
+
+local function HeightOff(G, i, pz)
+	return max(0, abs(G.z[i] - pz) - HEIGHT_FREE) * HEIGHT_WEIGHT
+end
+
+local function NearFrom(G, from, x, y, lv, hops, pz)
 	G.stamp = G.stamp + 1
 	local stamp, seen, depth, queue, start, adj = G.stamp, G.seen, G.depth, G.queue, G.adjStart, G.adj
 	queue[1], seen[from], depth[from] = from, stamp, 0
@@ -174,7 +183,7 @@ local function NearFrom(G, from, x, y, lv, hops)
 		if OnLevel(G, u, lv) then
 			local d = D2(G, u, x, y)
 			local fall = z0 - G.z[u] - DROP_FREE
-			local s = fall > 0 and sqrt(d) + fall * DROP_WEIGHT or sqrt(d)
+			local s = sqrt(d) + (pz and HeightOff(G, u, pz) or max(0, fall) * DROP_WEIGHT)
 			if s < bestS then best, bestD, bestS = u, d, s end
 		end
 		if depth[u] < hops then
@@ -199,8 +208,9 @@ local function MarkNear(G, node)
 end
 
 -- The node nearest (x, y) in 2D on level lv, within REACQUIRE yards, for finding the player (or a route) again:
--- with `prefer`, nodes marked in G.prefer come first, and a node more than 3 yards below lostZ (a fall) next
-local function Nearest(G, x, y, lv, prefer, lostZ)
+-- with `prefer`, nodes marked in G.prefer come first, and a node more than 3 yards below lostZ (a fall) next. With the
+-- player's height pz, that decides instead.
+local function Nearest(G, x, y, lv, prefer, lostZ, pz)
 	local best, bestS, r2 = nil, huge, REACQUIRE * REACQUIRE
 	local mark, s = G.prefer, G.preferStamp
 	for i = 1, G.n do
@@ -208,8 +218,9 @@ local function Nearest(G, x, y, lv, prefer, lostZ)
 			local d2 = D2(G, i, x, y)
 			if d2 <= r2 then
 				local score = sqrt(d2)
-				if prefer and mark[i] == s then score = score - REACQUIRE end
-				if lostZ and G.z[i] < lostZ - 3 then score = score - CELL end
+				if pz then score = score + HeightOff(G, i, pz) end
+				if prefer and not pz and mark[i] == s then score = score - REACQUIRE end
+				if lostZ and not pz and G.z[i] < lostZ - 3 then score = score - CELL end
 				if score < bestS then best, bestS = i, score end
 			end
 		end
@@ -281,6 +292,18 @@ local function SegNear(G, route, i)
 	return false
 end
 
+-- What route segment i counts farther for its height, read from its node nearest the player, height included (beside a
+-- lift, a segment's nodes can have one from the other end); 0 when its nodes aren't known
+local function SegHeightOff(G, route, i, px, py, pz)
+	local list, off, best = route.gseg, 0, huge
+	for k = route.gsegStart[i], route.gsegStart[i + 1] - 1 do
+		local o = HeightOff(G, list[k], pz)
+		local s = sqrt(D2(G, list[k], px, py)) + o
+		if s < best then off, best = o, s end
+	end
+	return off
+end
+
 -- Marks the nodes of the route around segment seg in G.prefer, for finding the player again
 local function PreferAround(G, route, seg)
 	G.preferStamp = G.preferStamp + 1
@@ -290,8 +313,6 @@ local function PreferAround(G, route, seg)
 	end
 end
 
--- The player's node: followed on from the last one, else found again, preferring the route's nodes around our
--- progress, then (tracking lost moving off an edge) a lower one
 -- Puts the tracked node on route segment seg: its node nearest the player on level lv
 function DN:AnchorNode(G, route, seg, px, py, lv)
 	local list, best, bestD = route.gseg, nil, huge
@@ -308,19 +329,35 @@ function DN:AnchorNode(G, route, seg, px, py, lv)
 	end
 end
 
-function DN:TrackNode(G, route, px, py, lv)
-	if self.gGraph ~= G then self.gGraph, self.gnode = G, nil end
+-- With the player's height pz: whether the layer tracked is off it and worth looking for again, the player having moved
+-- since the last look
+function DN:OffLayer(G, node, px, py, pz)
+	local off = node ~= nil and abs(G.z[node] - pz) > HEIGHT_LOST
+	if off and self.lookedZ then
+		local dx, dy, dz = px - self.lookedX, py - self.lookedY, pz - self.lookedZ
+		off = dx * dx + dy * dy + dz * dz > HEIGHT_RETRY * HEIGHT_RETRY
+	end
+	if off then self.lookedX, self.lookedY, self.lookedZ = px, py, pz end
+	return off
+end
+
+-- The player's node: followed on from the last one, else found again, preferring the route's nodes around our
+-- progress, then (tracking lost moving off an edge) a lower one. With the player's height pz (nil on a stock client)
+-- the height tells the layer, whatever the map level says.
+function DN:TrackNode(G, route, px, py, lv, pz)
+	if self.gGraph ~= G then self.gGraph, self.gnode, self.lookedZ = G, nil, nil end
+	if pz then lv = nil end
 	local cur, node, d2 = self.gnode, nil, nil
 	if cur then
 		local mx, my = px - self.gpx, py - self.gpy
 		local moved = sqrt(mx * mx + my * my)
 		local hops = moved <= CELL and 1 or moved <= 2 * CELL and 2 or min(JUMP_HOPS, math.ceil(moved / CELL) + 2)
-		node, d2 = NearFrom(G, cur, px, py, lv, hops)
-		if d2 > TRACK_NEAR * TRACK_NEAR then node = nil end
+		node, d2 = NearFrom(G, cur, px, py, lv, hops, pz)
+		if d2 > TRACK_NEAR * TRACK_NEAR or (pz and self:OffLayer(G, node, px, py, pz)) then node = nil end
 	end
 	if not node then
 		PreferAround(G, route, self.progressRoute == route and self.progress or 1)
-		node = Nearest(G, px, py, lv, true, cur and G.z[cur])
+		node = Nearest(G, px, py, lv, true, cur and G.z[cur], pz)
 	end
 	if node and node ~= self.gnode then MarkNear(G, node) end
 	self.gnode, self.gpx, self.gpy = node, px, py
@@ -461,8 +498,9 @@ end
 -- Index (1-based point number) of the route position the player is at, chosen so
 -- that routes passing the same corridor twice use the pass that leads to `target`.
 -- Only segments first..last are considered; with the walkable graph G, only those passing near the player's node
--- (a pass right overhead isn't the player's).
-local function Locate(route, px, py, pf, target, first, last, hint, G)
+-- (a pass right overhead isn't the player's). With the player's height pz, and the graph H to read the route's from,
+-- segments count farther by how far above or below they run, which tells the turns of a spiral stair apart.
+local function Locate(route, px, py, pf, target, first, last, hint, G, H, pz)
 	local p = route.path
 	local n = #p / 3
 	if n < 2 then return 1, 0 end
@@ -476,6 +514,7 @@ local function Locate(route, px, py, pf, target, first, last, hint, G)
 		else
 			d = segDist(px, py, p[a + 1], p[a + 2], p[b + 1], p[b + 2])
 			if pf and not OnFloor(p[a + 3], pf) and not OnFloor(p[b + 3], pf) then d = d + OTHER_FLOOR end
+			if H and pz then d = d + SegHeightOff(H, route, i, px, py, pz) end
 		end
 		segs[i] = d
 		if d < best then best = d end
@@ -767,7 +806,7 @@ function DN:NextWaypoint()
 	local gnode
 	if G then
 		RouteNodes(G, route, inst)
-		gnode = self:TrackNode(G, route, px, py, self.pfloor)
+		gnode = self:TrackNode(G, route, px, py, self.pfloor, self.pz)
 	end
 	local near = gnode and G or nil
 	local seg, d
@@ -776,7 +815,7 @@ function DN:NextWaypoint()
 		-- stacked passes apart), and the tracker is put back on its layer if it strayed after a long jump
 		local lo, hi = max(legStart, self.progress - 1), min(target - 1, self.progress + FOLLOW_AHEAD)
 		if lo <= hi then
-			seg, d = Locate(route, px, py, self.pfloor, target, lo, hi, self.progress)
+			seg, d = Locate(route, px, py, self.pfloor, target, lo, hi, self.progress, nil, G, self.pz)
 			if d <= FOLLOW_NEAR then
 				if not SegNear(G, route, seg) then self:AnchorNode(G, route, seg, px, py, self.pfloor) end
 			else
@@ -785,7 +824,7 @@ function DN:NextWaypoint()
 		end
 	end
 	if not seg then
-		seg, d = Locate(route, px, py, self.pfloor, target, legStart, target - 1, self.progress, near)
+		seg, d = Locate(route, px, py, self.pfloor, target, legStart, target - 1, self.progress, near, near, self.pz)
 	end
 	-- a leg that starts with a teleport or ride (gunship, wing portal): until we arrive at
 	-- the other end, the job is to take it
@@ -814,7 +853,7 @@ function DN:NextWaypoint()
 		self.progress = seg
 	else
 		local dr
-		seg, dr = Locate(route, px, py, self.pfloor, target, nil, nil, nil, near)
+		seg, dr = Locate(route, px, py, self.pfloor, target, nil, nil, nil, near, near, self.pz)
 		if dr == huge then seg = Locate(route, px, py, self.pfloor, target) end
 	end
 	-- a boss on patrol is met along its path once the player is near it, on its level, with nothing left to do on
