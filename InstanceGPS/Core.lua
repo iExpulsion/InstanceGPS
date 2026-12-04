@@ -28,7 +28,7 @@ local ALIVE_RESET_GRACE = 60     -- a "killed" boss seen alive this long after t
 
 local defaults = {
 	arrow = true, tracker = true, mapOverlay = true, lockFrames = false,
-	arrowScale = 1, trackerScale = 1, trackerAlpha = 1, announce = true,
+	arrowScale = 1, trackerScale = 1, trackerOpacity = 0.8, announce = true,
 	-- path views
 	pathMinimap = true, pathHud = true, pathView = false,
 	hudSize = 280, hudRange = 40, hudAlpha = 0.7, hudOffset = -30, hudHideCombat = true,
@@ -841,6 +841,7 @@ function events:ADDON_LOADED(name)
 		if db.opt[k] == nil then db.opt[k] = v end
 	end
 	db.stats = nil   -- lifetime kills now come from the achievement statistics
+	db.opt.trackerAlpha = nil   -- now trackerOpacity, the background's alone
 	db.pos = db.pos or {}
 	-- new default frame positions: start everyone from them once
 	if (db.posVersion or 1) < 3 then

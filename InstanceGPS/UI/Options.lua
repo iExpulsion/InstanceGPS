@@ -172,8 +172,10 @@ O.PAGES = {
 					Apply()
 					DN:RefreshQuestCard(true)
 				end, QuestGPSLoaded),
-			Section("Size"),
+			Section("Look"),
 			Slider("Tracker Size", "How big the tracker is.", "trackerScale", 50, 200, 5, Percent, On("tracker"), 100),
+			Slider("Background Opacity", "How solid the tracker's background is.", "trackerOpacity", 0, 100, 5, Percent,
+				On("tracker"), 100),
 			Section("Chat"),
 			Check("Announce Kills in Chat", "A line in chat with each kill's time into the run.", "announce",
 				function() end),

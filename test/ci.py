@@ -9,7 +9,7 @@ OVERRIDE = {"DN_MODULES": os.path.join("fixtures", "override_brs.lua")}
 
 # (name, test file, environment, lines its output must contain)
 CHECKS = [
-    ("ui", "ui.lua", {}, ["boss tooltip fired:\ttrue", "tracker note:\ttrue", "boss mark:\ttrue", "patrol warning:\ttrue"]),
+    ("ui", "ui.lua", {}, ["tracker opacity:\ttrue", "boss tooltip fired:\ttrue", "tracker note:\ttrue", "boss mark:\ttrue", "patrol warning:\ttrue"]),
     ("reset", "reset.lua", {}, []),
     ("character data", "chardb.lua", {}, ["other character's file left:\ttrue", "own file adopted:\ttrue",
       "same name, own runs:\ttrue", "unknown at load, empty:\ttrue", "filled at login in place:\ttrue", "chardb test done"]),

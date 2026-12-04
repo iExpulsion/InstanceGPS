@@ -1,12 +1,15 @@
--- InstanceGPS tracker: the boss list for the current instance, in the style kit's window look.
+-- InstanceGPS tracker: the boss list for the current instance, on a quiet panel rather than a window, since it's
+-- always on the screen.
 local _, ns = ...
 local DN, S = ns.DN, ns.Style
 
 local ROW_H, WIDTH = 16, 230
 local CHECK = "|TInterface\\RaidFrame\\ReadyCheck-Ready:12:12:0:0|t"
 local SKULL = "|TInterface\\TargetingFrame\\UI-TargetingFrame-Skull:12:12:0:0|t"
--- the room between the frame's edge and its rows: the skin's window edge (0 for Material) plus a little
+-- the room between the frame's edge and its rows: a painted skin's panel border (none for Material) plus a little
 local inset = 6
+-- the header's height, and the room under it for the divider
+local HEADER_H, HEADER_GAP = 16, 6
 
 local f = CreateFrame("Frame", "InstanceGPSTracker", UIParent)
 f:SetWidth(WIDTH)
@@ -17,8 +20,14 @@ f:SetClampedToScreen(true)
 f:Hide()
 DN.tracker = f
 
+-- The background, a frame of its own behind the rows so it fades without them
+local panel = CreateFrame("Frame", nil, f)
+panel:SetFrameLevel(math.max(0, f:GetFrameLevel() - 1))
+panel:SetAllPoints()
+f.panel = panel
+
 local header = CreateFrame("Button", nil, f)
-header:SetHeight(16)
+header:SetHeight(HEADER_H)
 header:RegisterForDrag("LeftButton")
 header:RegisterForClicks("AnyUp")
 header:SetScript("OnDragStart", function()
@@ -87,8 +96,8 @@ local timerText = header:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmal
 timerText:SetPoint("RIGHT", resetBtn, "LEFT", -3, 0)
 
 local routeBtn = CreateFrame("Button", nil, f)
-routeBtn:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, -1)
-routeBtn:SetPoint("TOPRIGHT", header, "BOTTOMRIGHT", 0, -1)
+routeBtn:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, -HEADER_GAP)
+routeBtn:SetPoint("TOPRIGHT", header, "BOTTOMRIGHT", 0, -HEADER_GAP)
 routeBtn:SetHeight(14)
 routeBtn:RegisterForClicks("AnyUp")
 local routeText = routeBtn:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
@@ -239,12 +248,12 @@ function DN:RefreshTracker()
 	local pos = self.db.pos.tracker
 	if pos and not CORNERS[pos[1]] then Reanchor() end   -- old saved position, first showing
 	f:SetScale(self.opt.trackerScale or 1)
-	f:SetAlpha(self.opt.trackerAlpha or 1)
+	panel:SetAlpha(self.opt.trackerOpacity)
 	local label = DiffLabel(inst, run)
 	titleText:SetText(inst.name .. (label and (" |cffaaaaaa(" .. label .. ")|r") or ""))
 
 	local route = self:ActiveRoute() or { order = {}, stops = {} }
-	local y = -(inset - 1) - 19
+	local y = -(inset - 1) - HEADER_H - HEADER_GAP
 	if #inst.routes > 1 then
 		routeText:SetText(("Route: |cffffffff%s|r  (%d/%d)"):format(route.name or "?", self.routeIndex or 1, #inst.routes))
 		routeBtn:Show()
@@ -380,11 +389,16 @@ end)
 -- The look comes from the skin, which goes on as the settings load
 DN:On("LOADED", function()
 	local C = S.colors
-	inset = 6 + S.metrics.edge
-	S.Frame(f, "window")
+	local border = S.metrics.wellInset
+	inset = 6 + (border > 0 and border + 2 or 0)
+	S.Well(panel)
 	header:ClearAllPoints()
 	header:SetPoint("TOPLEFT", inset, -(inset - 1))
 	header:SetPoint("TOPRIGHT", -inset, -(inset - 1))
+	local divider, thickness = S.Divider(f, "header")
+	divider:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, -2)
+	divider:SetPoint("TOPRIGHT", header, "BOTTOMRIGHT", 0, -2)
+	divider:SetHeight(thickness)
 	S.SetFont(titleText, "normal")
 	titleText:SetTextColor(unpack(C.heading))
 	S.SetFont(timerText, "small")

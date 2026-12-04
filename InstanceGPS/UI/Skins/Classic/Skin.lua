@@ -1,4 +1,4 @@
--- Vendored from MaterialCraftUI v1.11.0. Change it there, then run tools/sync_style.py.
+-- Vendored from MaterialCraftUI v1.11.0-7-g1f20c3d. Change it there, then run tools/sync_style.py.
 -- MIT License, Copyright (c) 2026 Expulsion: https://github.com/iExpulsion/MaterialCraftUI
 -- Classic: the default UI's own look, drawn entirely from textures the 3.3.5 client ships, so there's no art in
 -- this folder. Dialog-box windows, red panel buttons, gold text, tooltip-bordered menus and lists, and the quest
@@ -16,10 +16,14 @@ local INPUT = "Interface\\Common\\Common-Input-Border"
 local ROW_HIGHLIGHT = "Interface\\QuestFrame\\UI-QuestLogTitleHighlight"
 local CHECK = "Interface\\Buttons\\UI-CheckBox-"
 local SLIDER, SLIDER_H = "Interface\\Buttons\\UI-SliderBar-", 17
--- the Interface Options tabs, as their template crops them: 20 pixel caps, 0.15625 of the art each side, 24 tall
-local TAB = "Interface\\OptionsFrame\\UI-OptionsFrame-"
-local TAB_CAP, TAB_U, TAB_H, TAB_DROP = 20, 0.15625, 24, 3
-local TAB_HIGHLIGHT = "Interface\\PaperDollInfoFrame\\UI-Character-Tab-Highlight"
+local PLAIN = "Interface\\Buttons\\WHITE8X8"
+-- The open Interface Options tab, drawn at its own size (128 by 32) so its one pixel lines stay sharp: the columns
+-- where its left cap, middle and right cap start and end, without the empty art outside them, and its first row. The
+-- rows past TAB_H + 1 are feet that flare into the stock window's frame. Its side lines are TAB_LINE in from the crop.
+local TAB = "Interface\\OptionsFrame\\UI-OptionsFrame-ActiveTab"
+local TAB_COLS, TAB_ROW, TAB_H, TAB_LINE = { 10, 20, 108, 118 }, 1, 24, 1
+-- how much lower a tab that isn't open is, how dark its lines are, and how far its label drops
+local TAB_DROP, TAB_SHADE, TAB_LABEL_DROP = 3, 0.55, 1
 -- how much larger than the checkbox its art is drawn: the stock box fills about the middle 60% of its texture
 local CHECK_ART = 1.7
 
@@ -42,25 +46,17 @@ local function tooltipPanel(f, alpha)
 	f:SetBackdropBorderColor(0.6, 0.6, 0.6, 1)
 end
 
--- Three slices of a texture across a frame: fixed caps of `cap` pixels, the middle stretching. With `height`, they
--- run along the frame's bottom at that height instead of filling it.
-local function threeSlice(frame, layer, texture, cap, u0, u1, u2, u3, v1, height)
+-- Three slices of a texture across a frame: fixed caps of `cap` pixels, the middle stretching.
+local function threeSlice(frame, layer, texture, cap, u0, u1, u2, u3, v1)
 	local parts = {}
 	for i = 1, 3 do parts[i] = frame:CreateTexture(nil, layer) end
 	parts[1]:SetTexCoord(u0, u1, 0, v1)
 	parts[2]:SetTexCoord(u1, u2, 0, v1)
 	parts[3]:SetTexCoord(u2, u3, 0, v1)
-	if height then
-		parts[1]:SetPoint("BOTTOMLEFT")
-		parts[1]:SetHeight(height)
-		parts[3]:SetPoint("BOTTOMRIGHT")
-		parts[3]:SetHeight(height)
-	else
-		parts[1]:SetPoint("TOPLEFT")
-		parts[1]:SetPoint("BOTTOMLEFT")
-		parts[3]:SetPoint("TOPRIGHT")
-		parts[3]:SetPoint("BOTTOMRIGHT")
-	end
+	parts[1]:SetPoint("TOPLEFT")
+	parts[1]:SetPoint("BOTTOMLEFT")
+	parts[3]:SetPoint("TOPRIGHT")
+	parts[3]:SetPoint("BOTTOMRIGHT")
 	parts[1]:SetWidth(cap)
 	parts[3]:SetWidth(cap)
 	parts[2]:SetPoint("TOPLEFT", parts[1], "TOPRIGHT")
@@ -70,6 +66,42 @@ local function threeSlice(frame, layer, texture, cap, u0, u1, u2, u3, v1, height
 	function set:SetVertexColor(...) for _, t in ipairs(parts) do t:SetVertexColor(...) end end
 	if texture then set:SetTexture(texture) end
 	return set
+end
+
+-- The line under a tab bar, in two pieces so the open tab can break it. The texture the caller anchors is an unseen
+-- guide they follow.
+local function tabLine(parent)
+	local guide = parent:CreateTexture(nil, "BORDER")
+	guide:SetTexture(PLAIN)
+	guide:SetVertexColor(0, 0, 0, 0)
+	local function piece(side)
+		local t = parent:CreateTexture(nil, "BORDER")
+		t:SetTexture(PLAIN)
+		t:SetVertexColor(0.6, 0.6, 0.6, 0.9)
+		t:SetHeight(1)
+		t:SetPoint("TOP" .. side, guide)
+		return t
+	end
+	guide.left, guide.right = piece("LEFT"), piece("RIGHT")
+	guide.left:SetPoint("RIGHT", guide)
+	guide.right:Hide()
+	parent.tabLine = guide
+	return guide
+end
+
+-- Breaks the line under a tab as it opens, each piece ending under one of its sides, and closes it again when that
+-- tab closes, unless another has opened since.
+local function breakLine(line, tab, on)
+	if on then
+		line.open = tab
+		line.left:SetPoint("RIGHT", tab, "LEFT", TAB_LINE + 1, 0)
+		line.right:SetPoint("LEFT", tab, "RIGHT", -TAB_LINE - 1, 0)
+		line.right:Show()
+	elseif line.open == tab then
+		line.open = nil
+		line.left:SetPoint("RIGHT", line)
+		line.right:Hide()
+	end
 end
 
 -- The quest log's highlight over a row, shown while the mouse is over it.
@@ -103,7 +135,7 @@ S.RegisterSkin("classic", {
 		c.scrollTrack = { 0, 0, 0, 0.5 }
 	end,
 	-- the tooltip border on menus, wells and the sidebar is 4 pixels; rows sit inside it
-	metrics = { edge = EDGE, inset = 16, navInset = 4, wellInset = 4, menuInset = 4, tabPad = TAB_CAP },
+	metrics = { edge = EDGE, inset = 16, navInset = 4, wellInset = 4, menuInset = 4, tabPad = 12 },
 	-- the red panel button: its normal, pushed and disabled faces in three slices, and the stock additive highlight
 	button = function(b)
 		b.face = threeSlice(b, "BORDER", BUTTON .. "Up", CAP, 0, CAP_U, MID_U, BUTTON_RIGHT, ART_V)
@@ -145,10 +177,15 @@ S.RegisterSkin("classic", {
 	-- no rule under a title bar, which the dialog frame already sets apart; a soft gray line under tab bars, table
 	-- headers and beside section headings, like the tooltip border's
 	line = function(parent, kind)
-		local t = parent:CreateTexture(nil, "BORDER")
-		t:SetTexture("Interface\\Buttons\\WHITE8X8")
-		t:SetVertexColor(0.6, 0.6, 0.6, 0.45)
-		if kind == "rule" then t:Hide() end
+		local t
+		if kind == "tabs" then
+			t = tabLine(parent)
+		else
+			t = parent:CreateTexture(nil, "BORDER")
+			t:SetTexture(PLAIN)
+			t:SetVertexColor(0.6, 0.6, 0.6, 0.45)
+			if kind == "rule" then t:Hide() end
+		end
 		return t, 1
 	end,
 	sidebar = function(side)
@@ -182,27 +219,52 @@ S.RegisterSkin("classic", {
 	paintRow = function(r, on)
 		if on then r.selectedTex:Show() else r.selectedTex:Hide() end
 	end,
-	-- the Interface Options tabs along the bar's bottom: the open-bottomed active tab while selected, the inactive one
-	-- otherwise, with the character frame's tab glow on hover and the label centered on the art
+	-- the Interface Options tab along the bar's bottom, filled so it stands off the window, with the label centered on it
 	tab = function(b)
-		local function art(name)
-			return threeSlice(b, "BORDER", TAB .. name, TAB_CAP, 0, TAB_U, 1 - TAB_U, 1, 1, TAB_H)
+		local h = b:GetHeight() or TAB_H
+		b.tabH = math.min(h, TAB_H)
+		b.labelY = -math.floor((h - b.tabH) / 2)
+		b.parts = {}
+		for i = 1, 3 do
+			b.parts[i] = b:CreateTexture(nil, "BORDER")
+			b.parts[i]:SetTexture(TAB)
 		end
-		b.active, b.inactive = art("ActiveTab"), art("InActiveTab")
-		local glow = b:CreateTexture(nil, "HIGHLIGHT")
-		glow:SetTexture(TAB_HIGHLIGHT)
-		glow:SetBlendMode("ADD")
-		glow:SetPoint("BOTTOMLEFT", TAB_CAP / 2, 0)
-		glow:SetPoint("BOTTOMRIGHT", -TAB_CAP / 2, 0)
-		glow:SetHeight(TAB_H)
-		b.labelY = -math.floor(((b:GetHeight() or TAB_H) - TAB_H) / 2)
+		b.parts[1]:SetPoint("BOTTOMLEFT")
+		b.parts[1]:SetWidth(TAB_COLS[2] - TAB_COLS[1])
+		b.parts[3]:SetPoint("BOTTOMRIGHT")
+		b.parts[3]:SetWidth(TAB_COLS[4] - TAB_COLS[3])
+		b.parts[2]:SetPoint("BOTTOMLEFT", b.parts[1], "BOTTOMRIGHT")
+		b.parts[2]:SetPoint("BOTTOMRIGHT", b.parts[3], "BOTTOMLEFT")
+		local function inside(layer)
+			local t = b:CreateTexture(nil, layer)
+			t:SetTexture(PLAIN)
+			t:SetPoint("BOTTOMLEFT", TAB_LINE + 1, 0)
+			t:SetPoint("BOTTOMRIGHT", -TAB_LINE - 1, 0)
+			return t
+		end
+		b.fill, b.glow = inside("BACKGROUND"), inside("HIGHLIGHT")
+		b.glow:SetBlendMode("ADD")
+		b.glow:SetVertexColor(1, 1, 1, 0.08)
 	end,
-	-- the inactive tab is drawn lower in its art than the active one, so its label drops to match, as the stock
-	-- tabs' does
+	-- the open tab is lit from the top and runs into the page, breaking the bar's line; the others are lower and dark
 	paintTab = function(b, on)
-		for _, t in ipairs(b.active.parts) do if on then t:Show() else t:Hide() end end
-		for _, t in ipairs(b.inactive.parts) do if on then t:Hide() else t:Show() end end
-		b.label:SetPoint("LEFT", S.metrics.tabPad, b.labelY - (on and 0 or TAB_DROP))
+		local h = b.tabH - (on and 0 or TAB_DROP)
+		local shade = on and 1 or TAB_SHADE
+		for i, t in ipairs(b.parts) do
+			t:SetTexCoord(TAB_COLS[i] / 128, TAB_COLS[i + 1] / 128, TAB_ROW / 32, (TAB_ROW + h) / 32)
+			t:SetHeight(h)
+			t:SetVertexColor(shade, shade, shade)
+		end
+		b.fill:SetHeight(h - 2)
+		b.glow:SetHeight(h - 2)
+		if on then
+			b.fill:SetGradientAlpha("VERTICAL", 1, 1, 1, 0, 1, 1, 1, 0.14)
+		else
+			b.fill:SetGradientAlpha("VERTICAL", 0, 0, 0, 0.35, 0, 0, 0, 0.35)
+		end
+		b.label:SetPoint("LEFT", S.metrics.tabPad, b.labelY - (on and 0 or TAB_LABEL_DROP))
+		local line = b.rule or b:GetParent() and b:GetParent().tabLine
+		if line and line.left then breakLine(line, b, on) end
 	end,
 	-- the stock checkbox, its art drawn larger than the box, since the box fills only the middle of it
 	check = function(b)

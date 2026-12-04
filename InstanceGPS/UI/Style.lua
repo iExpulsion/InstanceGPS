@@ -1,4 +1,4 @@
--- Vendored from MaterialCraftUI v1.11.0. Change it there, then run tools/sync_style.py.
+-- Vendored from MaterialCraftUI v1.11.0-7-g1f20c3d. Change it there, then run tools/sync_style.py.
 -- MIT License, Copyright (c) 2026 Expulsion: https://github.com/iExpulsion/MaterialCraftUI
 -- MaterialCraftUI: a flat dark style kit for WoW 3.3.5 addons on Material 3 color roles: one accent color, 1px
 -- borders, state layers and a few button kinds. Each addon ships its own copy, listed in its .toc, and reads it
@@ -372,7 +372,7 @@ function S.NineSlice(frame, layer, atlas, piece, cut, scale)
 		x, y = x or 0, y or 0
 		self.w, self.h, self.x, self.y = w, h, x, y
 		local pw, ph = S.ArtSize(atlas, self.piece)
-		local k = scale or h / ph
+		local k = math.min(scale or h / ph, h / (cuts[2] + cuts[4]))
 		local sx = { 0, cuts[1], pw - cuts[3], pw }
 		local sy = { 0, cuts[2], ph - cuts[4], ph }
 		local dl, dt, dr, db = cuts[1] * k, cuts[2] * k, cuts[3] * k, cuts[4] * k
@@ -421,10 +421,11 @@ end
 -- A divider along one edge of a frame. kind: "rule" (default) under a title bar or a panel's header, "tabs" under a
 -- tab bar, which a skin with tab art can draw where it leaves out the other rules.
 function S.Rule(parent, where, kind)
-	local t, h = line(parent, kind or "rule", where)
+	local t, h, hang = line(parent, kind or "rule", where)
+	local y = where == "BOTTOM" and -(hang or 0) or hang or 0
 	t:SetHeight(h)
-	t:SetPoint(where .. "LEFT")
-	t:SetPoint(where .. "RIGHT")
+	t:SetPoint(where .. "LEFT", 0, y)
+	t:SetPoint(where .. "RIGHT", 0, y)
 	return t
 end
 
@@ -1232,6 +1233,19 @@ function S.Well(frame)
 	return frame
 end
 
+-- A one-line text field's look on a frame of your own, such as one behind an edit box S.Input didn't make.
+-- frame:SetFocused(on) paints it as being typed in.
+function S.Field(frame)
+	frame.skin = skin
+	skin.input(frame, false)
+	function frame:SetFocused(on)
+		self.focused = on and true or false
+		self.skin.paintInput(self)
+	end
+	frame:SetFocused(false)
+	return frame
+end
+
 -- The background of a window's navigation sidebar, with its dividing edge on the right.
 function S.Sidebar(side)
 	skin.sidebar(side)
@@ -1288,8 +1302,10 @@ end
 
 -- A tab in a tab bar: its label (b.label, in the "normal" size, S.metrics.tabPad in from its left) and the skin's
 -- hover and selected look, in a button the caller has given its height. b:SetSelected(on) repaints it. The caller
--- sizes the tabs (tabPad either side of the label), places them, and draws the bar's S.Rule of kind "tabs".
-function S.Tab(b, text)
+-- sizes the tabs (tabPad either side of the label), places them, and draws the bar's S.Rule of kind "tabs". A skin
+-- whose open tab breaks that rule finds it on the tab's parent; pass rule when it's on another frame.
+function S.Tab(b, text, rule)
+	b.rule = rule
 	b.label = S.Text(b, "normal")
 	b.label:SetPoint("LEFT", S.metrics.tabPad, 0)
 	b.label:SetText(text)

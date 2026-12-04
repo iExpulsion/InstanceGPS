@@ -1,4 +1,4 @@
--- Vendored from MaterialCraftUI v1.11.0. Change it there, then run tools/sync_style.py.
+-- Vendored from MaterialCraftUI v1.11.0-7-g1f20c3d. Change it there, then run tools/sync_style.py.
 -- MIT License, Copyright (c) 2026 Expulsion: https://github.com/iExpulsion/MaterialCraftUI
 -- DragonUI: the metal-framed windows, red buttons and minimal controls of the DragonUI addon, drawn from the art
 -- DragonUI installs (its ForeverUI atlas), so there's no art in this folder. It registers only when DragonUI is
@@ -92,6 +92,9 @@ local DROP = {
 	normal = dropFace(""), hover = dropFace("hover-1-"), pressed = dropFace("pressed-1-"), open = dropFace("open-"),
 	disabled = dropFace("disabled-"),
 }
+-- The dropdown's body is the middle 48 of its art's 78 rows and starts 14 columns in, the rest being shadow; the red
+-- button's is 60 of 64 rows, starting 2 in. Drawn this far past its frame, a dropdown's body is as big as a button's.
+local DROP_OUT = { 60 / 64 * 14 / 48 - 2 / 64, (60 / 64 * 78 / 48 - 1) / 2 }
 local THUMB = {
 	normal = { "minimal-scrollbar-small-thumb-top", "minimal-scrollbar-small-thumb-middle", "minimal-scrollbar-small-thumb-bottom" },
 	over = { "minimal-scrollbar-small-thumb-top-over", "minimal-scrollbar-small-thumb-middle-over",
@@ -190,8 +193,9 @@ local function nine(frame, layer, names, at, scale)
 end
 
 -- Three pieces across a frame: caps of their own width scaled to the frame's height, the middle stretching.
--- With height, they run along the frame's bottom at that height instead of filling it.
-local function three(frame, layer, names, height)
+-- With height, they run along the frame's bottom at that height instead of filling it. With out, they reach past the
+-- frame by those shares of its height, across and down, for art whose shadow hangs outside its body.
+local function three(frame, layer, names, height, out)
 	local p = {}
 	for i = 1, 3 do
 		p[i] = frame:CreateTexture(nil, layer)
@@ -204,6 +208,12 @@ local function three(frame, layer, names, height)
 	p[2]:SetPoint("BOTTOMRIGHT", p[3], "BOTTOMLEFT")
 	follow(frame, function(_, h)
 		local ch = height or h
+		if out then
+			local x, y = out[1] * h, out[2] * h
+			p[1]:SetPoint("TOPLEFT", -x, y)
+			p[3]:SetPoint("TOPRIGHT", x, y)
+			ch = h + 2 * y
+		end
 		local lw, lh = pieceSize(names[1])
 		local rw, rh = pieceSize(names[3])
 		p[1]:SetWidth(lw * ch / lh)
@@ -306,9 +316,9 @@ local function metalFrame(f)
 	ring.r:SetPoint("TOPLEFT", ring.tr[3], "BOTTOMLEFT")
 	ring.r:SetPoint("BOTTOMRIGHT", ring.br, "TOPRIGHT")
 
-	-- the band's plain middle, stretched so its bottom rail lines up with the rule under a bar top..top + h down
+	-- the band's plain middle, stretched so its bottom rail lies just under a bar top..top + h down, where the rule is
 	function ring:SetBand(top, h)
-		local band = math.max(1, top + h - RULE_H - (CUT_A / 2 - RING_TOP) - RAIL_INTO_C)
+		local band = math.max(1, top + h - (CUT_A / 2 - RING_TOP) - RAIL_INTO_C)
 		for _, s in ipairs({ self.tl, self.t, self.tr }) do s[2]:SetHeight(band) end
 		self.band = band
 	end
@@ -486,7 +496,7 @@ local function define()
 		dropdown = function(b)
 			for i = 1, 3 do b.face[i]:Hide() end
 			b.glow:Hide()
-			b.drop = three(b, "BORDER", DROP.normal)
+			b.drop = three(b, "BORDER", DROP.normal, nil, DROP_OUT)
 			b.arrow:SetVertexColor(unpack(GOLD))
 		end,
 
@@ -507,19 +517,23 @@ local function define()
 			box(f, 0.45)
 		end,
 		-- the rule under a title bar or header is the band's bronze rail; under a window's title bar the band grows
-		-- to meet it. The other dividers are DragonUI's thin options divider.
+		-- to meet it, and the rail hangs below the bar, so what's centered in the bar is centered in the band. The other
+		-- dividers are DragonUI's thin options divider.
 		line = function(parent, kind, where)
 			local t = parent:CreateTexture(nil, "BORDER")
-			local thickness = 1
+			local thickness, hang = 1, 0
 			if kind == "rule" then
 				put(t, "_ui-frame-metal-edgetop", 0, 1, RULE_ROWS[1] / TOP_ROWS, RULE_ROWS[2] / TOP_ROWS)
 				thickness = RULE_H
 				local host = where == "BOTTOM" and parent.GetParent and parent:GetParent()
-				if host and host.dragonBand then host.dragonBand(parent) end
+				if host and host.dragonBand then
+					host.dragonBand(parent)
+					hang = RULE_H
+				end
 			else
 				put(t, "options_horizontaldivider")
 			end
-			return t, thickness
+			return t, thickness, hang
 		end,
 		split = function(holder)
 			local t = holder:CreateTexture(nil, "BORDER")
@@ -615,8 +629,15 @@ local function define()
 			s.valueText:SetTextColor(unpack(s.usable and WHITE_TEXT or GRAY))
 		end,
 		-- a dark groove in a bronze line, filled in DragonUI's gold, green once complete
+		-- framed in bronze, or on a plain bronze track when too thin for a frame, whose inside would come and go with
+		-- how the bar falls on the screen's pixels
 		progressBar = function(p)
-			S.Panel(p, { 0, 0, 0, 0.6 }, BRONZE)
+			if (p:GetHeight() or 0) > 4 then
+				S.Panel(p, { 0, 0, 0, 0.6 }, BRONZE)
+			else
+				p.track = S.Solid(p, "BACKGROUND", { BRONZE[1], BRONZE[2], BRONZE[3], 0.35 })
+				p.track:SetAllPoints()
+			end
 			p.fill = p:CreateTexture(nil, "ARTWORK")
 			p.fill:SetTexture(WHITE)
 			p.fill:SetPoint("TOPLEFT")

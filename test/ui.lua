@@ -20,6 +20,19 @@ for _, id in ipairs({36, 189, 533, 649, 650}) do
 	if #inst.routes > 1 then DN:SetRoute(2, true); MOCK.Tick(0.2) end
 	print("ok", inst.name, DN.tracker.shown, DN.arrow.shown)
 end
+-- the tracker's Background Opacity fades the panel behind its rows, not the tracker
+do
+	DN.Options.Open("tracker")
+	local opacity, faded = DN.Options.Row("tracker", "Background Opacity").setting, nil
+	local start = opacity.get()
+	DN.tracker.panel.SetAlpha = function(_, a) faded = a end
+	DN.tracker.SetAlpha = function() faded = "the whole tracker" end
+	opacity.set(40)
+	print("tracker opacity:", start == 80 and faded == 0.4, faded)
+	DN.tracker.panel.SetAlpha, DN.tracker.SetAlpha = nil, nil
+	opacity.reset()
+	DN.Options.frame:Hide()
+end
 -- hovering a tracker row or the arrow hands its boss to BOSS_TOOLTIP listeners (server modules)
 local hovered = {}
 DN:On("BOSS_TOOLTIP", function(b, tip) hovered[#hovered + 1] = b.name .. (tip == GameTooltip and "" or " (wrong tooltip)") end)
