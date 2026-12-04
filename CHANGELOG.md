@@ -1,5 +1,44 @@
 # Changelog
 
+## 1.8.0
+
+### Navigation
+
+- **Stacked Floors:** Where one floor lies over another on the same map level, the arrow keeps to the floor you're on
+  instead of following a part of the route above or below you.
+- **Way Back:** Off the route, or heading to a boss you picked yourself, the arrow takes the shortest walk there, along
+  the dungeon's real paths. The path's dots show the same way.
+- **Exact Position:** If your client has a patch that gives addons your exact position, InstanceGPS uses it to know
+  your floor right away.
+- **Shortcut Routes (Experimental):** A new option on the Route page, off by default, for routes that drop down ledges
+  where that saves a long way round. 21 instances have one. They haven't been walked in game yet, so look before you
+  jump.
+
+### Scholomance
+
+- **Kirtonos the Herald:** He's on the route only when you can summon him. With the Blood of Innocents in your bags
+  he's first. If you've finished his quest but have none, Jandice Barov comes first, since she can drop one. Otherwise
+  he's left off, and his tooltip in the boss tracker says what he needs. In a group he stays on, since someone else may
+  carry one.
+- **Vectus and Marduk Blackpool:** The arrow now says the Viewing Room Door needs the Viewing Room Key, which
+  Rattlegore drops.
+
+### Other Instances
+
+- **Uldaman:** Ironaya's hint names the Staff of Prehistoria and where its two halves come from.
+- **Mana-Tombs:** Yor's hint names the keys that open his stasis chamber.
+- **The Eye of Eternity:** Malygos's hint names the key The Focusing Iris needs.
+
+### Boss Tracker
+
+- **New Look:** The boss tracker is a plain panel with a thin line under its header instead of a window.
+- **Background Opacity:** A new slider on the Boss Tracker page sets how solid its background is, without fading the
+  text.
+
+### Themes
+
+- **DragonUI:** Dropdowns are as big as the buttons beside them, and titles sit in the middle of the title band.
+
 ## 1.7.0
 
 ### Themes
