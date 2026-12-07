@@ -119,10 +119,10 @@ PRECEDENCE = {
     # Maraudon: Princess Theradras ends the run (Zaetar's spirit, the Dungeon Finder's completion),
     # so the others come first, except Rotgrip: his pool is a drop below her grove whose only way
     # back up is the long loop through the lower tunnels (seen in game), so he's a jump down after her
+    # (the one-way walk link into his pool puts him there)
     349: [(b, 'Princess Theradras') for b in ('Noxxion', 'Razorlash', 'Lord Vyletongue', 'Celebras the Cursed',
                                               'Landslide', 'Tinkerer Gizlock')]
-         + [('Landslide', 'Tinkerer Gizlock'), ('Princess Theradras', 'Rotgrip')],
-    389: [('Bazzalan', 'Jergosh the Invoker')],   # Ragefire Chasm: drop off Bazzalan's ledge to Jergosh
+         + [('Landslide', 'Tinkerer Gizlock')],
     533: [  # Naxxramas
         ("Anub'Rekhan", 'Grand Widow Faerlina'), ('Grand Widow Faerlina', 'Maexxna'),
         ('Noth the Plaguebringer', 'Heigan the Unclean'), ('Heigan the Unclean', 'Loatheb'),
