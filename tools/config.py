@@ -460,7 +460,8 @@ BOSS_VIA = {
         'General Angerforge': [((615.6, -49.8, -60.1),
                                 'Open the Shadowforge Lock to open the walkway into the Manufactory: it takes the '
                                 'Shadowforge Key (quest Dark Iron Legacy, from Franclorn Forgewright at Forgewright\'s '
-                                'Tomb outside) or Lockpicking 250. It also shuts the Dark Iron Highway\'s giant gate.')],
+                                'Tomb outside), Lockpicking 250, or an Arcanite or Titanium Skeleton Key. It also '
+                                'shuts the Dark Iron Highway\'s giant gate.')],
     },
     229: {
         # in through the stadium's entry door (GO 164726); walking in starts the event
