@@ -158,6 +158,10 @@ PRECEDENCE = {
                                                'Viscidus', 'Princess Huhuran', 'Twin Emperors', 'Ouro')] +
          [('Battleguard Sartura', 'Fankriss the Unyielding'), ('Fankriss the Unyielding', 'Princess Huhuran'),
           ('Princess Huhuran', 'Twin Emperors'), ('Twin Emperors', 'Ouro')],
+    # Blackrock Depths: Angerforge first past the walkway the Shadowforge Lock opens (BOSS_VIA)
+    230: [('General Angerforge', b) for b in ('Golem Lord Argelmach', 'Hurley Blackbreath', 'Ribbly Screwspigot',
+                                              'Plugger Spazzring', 'Phalanx', 'Ambassador Flamelash', 'The Seven',
+                                              'Magmus', 'Emperor Dagran Thaurissan')],
     565: [('High King Maulgar', 'Gruul the Dragonkiller')],
     548: [],
     564: [("High Warlord Naj'entus", 'Supremus')],
@@ -218,9 +222,6 @@ POSITIONS = {
 DOORS = {
     # Blackrock Spire: the stadium's exit portcullis (GO 175186, DoorData PASSAGE on Rend)
     229: [((93.0, -435.6, 111.0), 6.0, ['Warchief Rend Blackhand'])],
-    # Blackrock Depths: Shadowforge City's giant gate off the Dark Iron Highway (GO 157923) never opens in game, and
-    # the way doesn't go on behind it (user, 2026-12-07); the way in is through the Ring of Law
-    230: [((723.1, -105.9, -71.5), 12.0, None)],
 }
 
 # Floors the navmesh lacks because they're game objects: {map: [((x, y), radius, z)]}, added as a
@@ -448,6 +449,15 @@ BOSS_VIA = {
         # when his SmartAI turns him into 10813; the point is the chapel door both routes walk through
         'Balnazzar': [((3438.9, -3069.3, 136.6),
                        'Grand Crusader Dathrohan in this chapel is Balnazzar: he turns into him at 40% health (unless he dies first).')],
+    },
+    230: {
+        # The walkway over the Dark Iron Highway's giant gate is the only way into the Manufactory and the city past it.
+        # Its far end stays shut (BigDoorDummyCollision02, GO 161516; seen in game 2026-12-07) until someone uses The
+        # Shadowforge Lock (GO 161460, lock 680: Quick Open, so anyone), whose SmartAI also shuts the giant gate below.
+        # Angerforge is kept the first boss past it (PRECEDENCE), so the route pulls the lock on the way.
+        'General Angerforge': [((615.6, -49.8, -60.1),
+                                'Pull the Shadowforge Lock to open the walkway into the Manufactory. '
+                                "It also shuts the Dark Iron Highway's giant gate.")],
     },
     229: {
         # in through the stadium's entry door (GO 164726); walking in starts the event
