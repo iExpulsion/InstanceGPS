@@ -214,10 +214,14 @@ POSITIONS = {
 }
 
 # Doors that stay shut until bosses die: {map: [((x, y, z), radius, [bosses])]}. Routes don't walk
-# through them before then (navmesh polygons within `radius` yards of the door are closed).
+# through them before then (navmesh polygons within `radius` yards of the door are closed). None for
+# the bosses: no kill opens it, so routes never use it.
 DOORS = {
     # Blackrock Spire: the stadium's exit portcullis (GO 175186, DoorData PASSAGE on Rend)
     229: [((93.0, -435.6, 111.0), 6.0, ['Warchief Rend Blackhand'])],
+    # Blackrock Depths: Shadowforge City's giant gate off the Dark Iron Highway (GO 157923), opened only from the
+    # Shadowforge Lock (GO 161460) with the Shadowforge Key or Lockpicking; the way in is through the Ring of Law
+    230: [((723.1, -105.9, -71.5), 12.0, None)],
 }
 
 # Floors the navmesh lacks because they're game objects: {map: [((x, y), radius, z)]}, added as a
@@ -352,6 +356,11 @@ WALK_LINKS = {
         # Rotgrip's pool (-196) lies under the shore on Theradras' level (-128), which the navmesh
         # joins to it only through the tunnels east; jump in from above his spawn
         ((40.7, -51.1, -127.8), (42.1, -60.0, -196.4), True, 'Jump down into the water'),
+    ],
+    576: [
+        # The Nexus: the ramp up behind Ormorok ends at a ledge right over the corridor to Keristrasza, about 18.5 yd
+        # down (a little fall damage; clear of walls in the collision); the navmesh only goes back round the grove
+        ((337.7, -198.2, 4.5), (344.5, -198.4, -13.9), True, 'Drop down the ledge'),
     ],
     389: [
         # Ragefire Chasm: the ledge past Bazzalan drops straight down toward Jergosh

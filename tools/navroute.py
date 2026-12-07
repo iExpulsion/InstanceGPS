@@ -103,14 +103,15 @@ class NavRouter:
         return len(best), len(walled)
 
     def add_door(self, pos, radius, req):
-        """A door that opens when `req` bosses are dead: close the navmesh polygons in it until then."""
+        """A door that opens when `req` bosses are dead: close the navmesh polygons in it until then. req None: a
+        door no kill opens (a key or Lockpicking does), closed for good."""
         rc = navmesh.wow_to_rc(pos)
         shut = [i for i, p in enumerate(self.M.polys)
                 if math.hypot(p.center[0] - rc[0], p.center[2] - rc[2]) <= radius and abs(p.center[1] - rc[1]) < 4]
         if not shut:
             self.report.append('DOOR-UNPLACED %s %s' % (self.tag, pos))
         for i in shut:
-            self.door[i] = frozenset(req)
+            self.door[i] = frozenset([None]) if req is None else frozenset(req)
 
     def dijkstra(self, src, killed=None):
         """killed: boss names already dead; None means every teleporter and door is open."""
