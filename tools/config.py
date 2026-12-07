@@ -452,12 +452,15 @@ BOSS_VIA = {
     },
     230: {
         # The walkway over the Dark Iron Highway's giant gate is the only way into the Manufactory and the city past it.
-        # Its far end stays shut (BigDoorDummyCollision02, GO 161516; seen in game 2026-12-07) until someone uses The
-        # Shadowforge Lock (GO 161460, lock 680: Quick Open, so anyone), whose SmartAI also shuts the giant gate below.
-        # Angerforge is kept the first boss past it (PRECEDENCE), so the route pulls the lock on the way.
+        # Its far end stays shut (BigDoorDummyCollision02, GO 161516; seen in game 2026-12-07) until someone opens The
+        # Shadowforge Lock (GO 161460, lock 680: the Shadowforge Key 11000, Lockpicking 250 or Blasting 250; opened
+        # with lockpicks in game), whose SmartAI also shuts the giant gate below. The key is the reward of Dark Iron
+        # Legacy (3802, after 3801 from Franclorn Forgewright at Forgewright's Tomb). Angerforge is kept the first
+        # boss past it (PRECEDENCE), so the route opens the lock on the way.
         'General Angerforge': [((615.6, -49.8, -60.1),
-                                'Pull the Shadowforge Lock to open the walkway into the Manufactory. '
-                                "It also shuts the Dark Iron Highway's giant gate.")],
+                                'Open the Shadowforge Lock to open the walkway into the Manufactory: it takes the '
+                                'Shadowforge Key (quest Dark Iron Legacy, from Franclorn Forgewright at Forgewright\'s '
+                                'Tomb outside) or Lockpicking 250. It also shuts the Dark Iron Highway\'s giant gate.')],
     },
     229: {
         # in through the stadium's entry door (GO 164726); walking in starts the event
