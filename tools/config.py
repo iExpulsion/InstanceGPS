@@ -121,8 +121,7 @@ PRECEDENCE = {
     # back up is the long loop through the lower tunnels (seen in game), so he's a jump down after her
     # (the one-way walk link into his pool puts him there)
     349: [(b, 'Princess Theradras') for b in ('Noxxion', 'Razorlash', 'Lord Vyletongue', 'Celebras the Cursed',
-                                              'Landslide', 'Tinkerer Gizlock')]
-         + [('Landslide', 'Tinkerer Gizlock')],
+                                              'Landslide', 'Tinkerer Gizlock')],
     533: [  # Naxxramas
         ("Anub'Rekhan", 'Grand Widow Faerlina'), ('Grand Widow Faerlina', 'Maexxna'),
         ('Noth the Plaguebringer', 'Heigan the Unclean'), ('Heigan the Unclean', 'Loatheb'),
