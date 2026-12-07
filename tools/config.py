@@ -219,8 +219,8 @@ POSITIONS = {
 DOORS = {
     # Blackrock Spire: the stadium's exit portcullis (GO 175186, DoorData PASSAGE on Rend)
     229: [((93.0, -435.6, 111.0), 6.0, ['Warchief Rend Blackhand'])],
-    # Blackrock Depths: Shadowforge City's giant gate off the Dark Iron Highway (GO 157923), opened only from the
-    # Shadowforge Lock (GO 161460) with the Shadowforge Key or Lockpicking; the way in is through the Ring of Law
+    # Blackrock Depths: Shadowforge City's giant gate off the Dark Iron Highway (GO 157923) never opens in game, and
+    # the way doesn't go on behind it (user, 2026-12-07); the way in is through the Ring of Law
     230: [((723.1, -105.9, -71.5), 12.0, None)],
 }
 
