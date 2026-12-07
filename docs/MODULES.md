@@ -59,6 +59,10 @@ InstanceGPS:Override("My Server", {
         -- remove built-in hints, by how their text starts
         removeHints = { "Kill every Blackhand" },
 
+        -- more items that open a gate (bosses that need an item, a key or a skill: the route leaves them out for
+        -- a player who can't get past); the gate is named after its first boss
+        gates = { ["Custom Gate Boss"] = { items = { 990003 } } },
+
         -- a recorded way to a boss, from the previous one (see "Recording Routes")
         paths = {
             ["The Beast"] = { from = "Warchief Rend Blackhand", points = { 90.1, -440.2, 3, 92.5, -455.0, 3 } },

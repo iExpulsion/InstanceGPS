@@ -175,6 +175,14 @@ function InCombatLockdown() return mock.combat end
 mock.bags = {}
 function GetItemCount(id) return mock.bags[id] or 0 end
 function GetItemIcon(id) return "Interface\\Icons\\Item" .. id end
+-- the skill list: mock.skills = { { "Lockpicking", 250 }, ... }, with a header line first as the client has
+mock.skills = {}
+function GetNumSkillLines() return #mock.skills + 1 end
+function GetSkillLineInfo(i)
+	if i == 1 then return "Secondary Skills", 1, 1, 0 end
+	local s = mock.skills[i - 1]
+	return s[1], nil, nil, s[2]
+end
 -- group size, and turned-in quests: mock.questsDone[questId] = true, read on QUEST_QUERY_COMPLETE
 function GetNumPartyMembers() return mock.party or 0 end
 function GetNumRaidMembers() return mock.raid or 0 end

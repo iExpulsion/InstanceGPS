@@ -336,7 +336,7 @@
      "x": 888.5,
      "y": -177.9,
      "z": -43.0,
-     "hint": "Phalanx stays friendly until Plugger Spazzring dies (or Private Rocknot gets 3 ales and breaks the bar door)."
+     "hint": "Phalanx stays friendly until Plugger Spazzring dies, or until Private Rocknot breaks the Bar Door behind him."
     }
    ],
    "source": "creature_template 9502 faction 35; smart_scripts 9499 on death sets faction 14 on 9502 (and bar patrons); blackrock_depths.cpp npc_rocknot (quest 4295 x3) sets Phalanx FACTION_MONSTER and opens Bar Door 170571. Pos = Plugger guid 47703.",
@@ -1786,6 +1786,34 @@
    ],
    "source": "gameobject 179550 Door (guid 509) lock 1562",
    "confidence": "medium"
+  },
+  {
+   "map": 230,
+   "boss": "Plugger Spazzring",
+   "points": [
+    {
+     "x": 888.5,
+     "y": -177.9,
+     "z": -43.0,
+     "hint": "Before killing Plugger Spazzring, buy two Dark Iron Ale Mugs from him for Private Rocknot, or pickpocket his Grim Guzzler Key: the Bar Door past Phalanx needs one or the other."
+    }
+   ],
+   "source": "pickpocketing_loot 9499 -> 11602; npc_vendor 9499 -> 11325; quest 4295 needs 2 x 11325",
+   "confidence": "high"
+  },
+  {
+   "map": 230,
+   "boss": "Ambassador Flamelash",
+   "points": [
+    {
+     "x": 870.7,
+     "y": -228.9,
+     "z": -43.8,
+     "hint": "The Bar Door needs the Grim Guzzler Key (pickpocketed from Plugger Spazzring). Without it, turn in Rocknot's Ale to Private Rocknot (two Dark Iron Ale Mugs): he breaks the door open."
+    }
+   ],
+   "source": "gameobject 170571 Bar Door (guid 15298); npc_rocknot breaks it (blackrock_depths.cpp)",
+   "confidence": "high"
   }
  ],
  "order": [

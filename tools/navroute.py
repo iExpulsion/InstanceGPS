@@ -323,7 +323,7 @@ def nav_routes(M, mapid, m, routes_in, blist, go_by_map, got, report, order_boss
         if nb:
             report.append('NAV-BRIDGED %s route=%s hops=%d' % (tag, R['name'], nb))
         n = len(bl)
-        prec, last = boss_precedence(mapid, bl, blist, report, R.get('prec', ()))
+        prec, last = boss_precedence(mapid, bl, blist, report, R.get('prec', ()), R.get('nolast'))
         # bosses certainly dead when standing at boss k: k and everything that must precede it
         before = [set() for _ in range(n)]
         changed = True

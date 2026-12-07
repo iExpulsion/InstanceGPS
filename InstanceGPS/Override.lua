@@ -11,6 +11,7 @@
 --       },
 --       hints = { { x = 102.4, y = -319.2, f = 2, text = "...", items = { 12534 } } },   -- items: optional
 --       removeHints = { "Kill every Blackhand" },             -- base hints starting with this
+--       gates = { ["General Angerforge"] = { items = { 990003 } } },   -- more items that open a gate
 --       paths = { ["The Beast"] = { from = "Warchief Rend Blackhand", points = { x, y, f, ... } } },
 --     },
 --   })
@@ -297,6 +298,15 @@ local function ApplyInstance(inst, t)
 		local bi = byName[name]
 		if bi and type(rec) == "table" then
 			for _, pts in ipairs(routes) do ReplaceLeg(pts, bi, rec.from, rec, byName) end
+		end
+	end
+	for gname, g in pairs(t.gates or {}) do
+		if type(g) == "table" and type(g.items) == "table" then
+			for _, b in ipairs(inst.bosses) do
+				if b.gate and b.gate.name == gname then
+					for _, id in ipairs(g.items) do table.insert(b.gate.items, id) end
+				end
+			end
 		end
 	end
 	if t.removeHints then

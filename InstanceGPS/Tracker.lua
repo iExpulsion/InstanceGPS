@@ -158,7 +158,9 @@ local function RowOnEnter(self)
 		if b.noDeath then GameTooltip:AddLine("This fight ends without a kill; right-click if it isn't detected.", 0.8, 0.8, 0.8, true) end
 		if b.gate and not DN:IsKilled(b) and not DN:GateCarried(b.gate) then
 			GameTooltip:AddLine(b.gate.text, 1, 0.82, 0, true)
-			if DN.gateState == "skip" then GameTooltip:AddLine("Left off the route until you carry one.", 0.8, 0.8, 0.8, true) end
+			if DN.gateState == "skip" then
+				GameTooltip:AddLine(b.gate.left or "Left off the route until you carry one.", 0.8, 0.8, 0.8, true)
+			end
 		end
 		DN:Fire("BOSS_TOOLTIP", b, GameTooltip)
 		GameTooltip:AddLine(" ")

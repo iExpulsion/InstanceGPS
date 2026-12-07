@@ -394,9 +394,10 @@ def order_bosses(n, dist_from_start, dist, prec, fixed_last, groups=None):
 
 # ----------------------------------------------------------------------------- build
 
-def boss_precedence(mapid, bl, blist, report, extra=()):
+def boss_precedence(mapid, bl, blist, report, extra=(), nolast=False):
     """(a, b) index pairs meaning boss a must die before boss b, and the final boss's index.
-    `extra`: the route's own (a, b) name pairs (a gate's fetch boss)."""
+    `extra`: the route's own (a, b) name pairs (a gate's fetch boss). `nolast`: the route leaves out the instance's
+    last boss (a gate's skip route), so LAST_BOSS_GATED doesn't apply."""
     n = len(bl)
     prec = set()
     idx = {b['name']: i for i, b in enumerate(bl)}
@@ -412,7 +413,7 @@ def boss_precedence(mapid, bl, blist, report, extra=()):
         if a in idx and b2 in idx:
             prec.add((idx[a], idx[b2]))
     last = max(range(n), key=lambda i: bl[i]['order'])
-    if mapid in cfg.LAST_BOSS_GATED:
+    if mapid in cfg.LAST_BOSS_GATED and not nolast:
         for i in range(n):
             if i != last:
                 prec.add((i, last))
@@ -712,7 +713,8 @@ def build(D, fixups):
             raise SystemExit('GATES %d: one gate per instance' % mapid)
         for gname, g in gates.items():
             names = {b['name'] for b in placed}
-            for nm in (gname, g['fetch']):
+            behind = {gname} | set(g.get('bosses', ()))
+            for nm in sorted(behind) + ([g['fetch']] if g.get('fetch') else []):
                 if nm not in names:
                     report.append('GATE-UNKNOWN %d %r' % (mapid, nm))
             items = {r[0] for r in sp.rows('item_template', CACHE_DIR)}
@@ -724,9 +726,13 @@ def build(D, fixups):
             split = []
             for R in routes_in:
                 if any(b['name'] == gname for b in R['bosses']):
-                    split += [dict(R, gate='have'),
-                              dict(R, gate='fetch', prec=[(g['fetch'], gname)]),
-                              dict(R, gate='skip', bosses=[b for b in R['bosses'] if b['name'] != gname])]
+                    split.append(dict(R, gate='have'))
+                    if g.get('fetch'):
+                        split.append(dict(R, gate='fetch', prec=[(g['fetch'], gname)]))
+                    # leaving out the instance's last boss frees the order (LAST_BOSS_GATED holds for the full run)
+                    left = [b for b in R['bosses'] if b['name'] not in behind]
+                    last = max(R['bosses'], key=lambda b: b['order'])['name']
+                    split.append(dict(R, gate='skip', bosses=left, nolast=last in behind))
                 else:
                     split.append(R)
             routes_in = split
@@ -940,7 +946,7 @@ def build(D, fixups):
                 n = len(bl)
                 dist = [[dists[bidx[a]].get(bidx[b2], 1e9) for b2 in range(n)] for a in range(n)]
                 dstart = [dists[sidx].get(bidx[a], 1e9) for a in range(n)]
-                prec, last = boss_precedence(mapid, bl, blist, report, R.get('prec', ()))
+                prec, last = boss_precedence(mapid, bl, blist, report, R.get('prec', ()), R.get('nolast'))
                 seq = order_bosses(n, dstart, dist, sorted(prec), last)
                 # assemble polyline
                 poly = []
@@ -995,8 +1001,9 @@ def build(D, fixups):
                 e['friendly'] = True
             if (mapid, b['name']) in cfg.KILL_YELLS:
                 e['yells'] = [t for ref in cfg.KILL_YELLS[(mapid, b['name'])] for t in texts.get(ref, [])]
-            if b['name'] in cfg.GATES.get(mapid, {}):
-                e['gate'] = cfg.GATES[mapid][b['name']]
+            for gname, g in cfg.GATES.get(mapid, {}).items():
+                if b['name'] == gname or b['name'] in g.get('bosses', ()):
+                    e['gate'] = dict(g, name=gname)
             if (mapid, b['name']) in cfg.BOSS_RADIUS:
                 e['r'] = cfg.BOSS_RADIUS[(mapid, b['name'])]
             if b['name'] in fpos:
@@ -1226,8 +1233,10 @@ def write_lua(out, path, head=None, open_line='ns.Instances = {', close_line='}'
                 parts.append('patrol={%s}' % ','.join('%s,%s' % (f1(x), f1(y)) for x, y in b['patrol']))
             if b.get('gate'):
                 g = b['gate']
-                parts.append('gate={items={%s}, done={%s}, text=%s}' % (
-                    ','.join(map(str, g['items'])), ','.join(map(str, g['done'])), lua_str(g['text'])))
+                parts.append('gate={name=%s, items={%s}, done={%s}%s, text=%s%s}' % (
+                    lua_str(g['name']), ','.join(map(str, g['items'])), ','.join(map(str, g['done'])),
+                    (', skill={name=%s, rank=%d}' % (lua_str(g['skill'][0]), g['skill'][1])) if g.get('skill') else '',
+                    lua_str(g['text']), (', left=%s' % lua_str(g['left'])) if g.get('left') else ''))
             L.append('   {%s},' % ', '.join(parts))
         L.append('  },')
         L.append('  routes={')

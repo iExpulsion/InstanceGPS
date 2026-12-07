@@ -392,17 +392,27 @@ end
 -- A boss fought only with an item (Kirtonos: the Blood of Innocents) comes with three routes: "have" (the item
 -- carried), "fetch" (none, but the quests are done that make a boss on the way drop one: it goes first) and "skip"
 -- (neither: left out, and listed apart). In a group someone else may carry it, so it stays on, as optional.
+-- A gate can hold more bosses than one (Blackrock Depths' Shadowforge Lock: the whole city past it), open to a skill
+-- too (Lockpicking), and have no fetch route (no quests: never "fetch").
+local function SkillRank(name)
+	for i = 1, GetNumSkillLines() do
+		local skill, header, _, rank = GetSkillLineInfo(i)
+		if skill == name and not header then return rank end
+	end
+	return 0
+end
+
 function DN:GateCarried(gate)
 	for _, id in ipairs(gate.items) do
 		if GetItemCount(id) > 0 then return true end
 	end
-	return false
+	return gate.skill ~= nil and SkillRank(gate.skill.name) >= gate.skill.rank
 end
 
 function DN:GateState(inst)
 	local gate, state = inst.gate, nil
 	if gate then
-		local done = self.questsDone ~= nil
+		local done = self.questsDone ~= nil and #gate.done > 0
 		for _, q in ipairs(gate.done) do
 			if not (self.questsDone and self.questsDone[q]) then done = false end
 		end
@@ -932,6 +942,7 @@ events.PLAYER_LOGOUT = events.PLAYER_LEAVING_WORLD
 function events:BAG_UPDATE() DN.gateDirty = true end
 events.PARTY_MEMBERS_CHANGED = events.BAG_UPDATE
 events.RAID_ROSTER_UPDATE = events.BAG_UPDATE
+events.SKILL_LINES_CHANGED = events.BAG_UPDATE
 
 function events:QUEST_QUERY_COMPLETE()
 	DN.questsDone = GetQuestsCompleted(DN.questsDone)

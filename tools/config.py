@@ -401,8 +401,26 @@ HARD_MODES = {
 # Bosses fought only with an item, off the way: each route holding one comes in three variants the addon picks
 # from the player's bags and completed quests: "have" (an item carried), "fetch" (no item, but the quests done that
 # let `fetch` drop one: that boss first) and "skip" (neither: left out; in a group it stays, optional).
-# One gate per instance. `text`: the tracker's tooltip on a skipped boss.
+# One gate per instance. `text`: the tracker's tooltip on a skipped boss. Optional: `bosses` (more bosses behind the
+# same gate, left out with it), `skill` ((name, rank): a skill that opens it too), `left` (the tooltip's second
+# line on a skip route). Without `fetch` there's no fetch variant.
 GATES = {
+    230: {'General Angerforge': {
+        # the walkway into the Manufactory opens only from The Shadowforge Lock (lock 680; see BOSS_VIA), and it's
+        # the only way to the city half of the dungeon
+        'bosses': ['Golem Lord Argelmach', 'Hurley Blackbreath', 'Ribbly Screwspigot', 'Plugger Spazzring', 'Phalanx',
+                   'Ambassador Flamelash', 'The Seven', 'Magmus', 'Emperor Dagran Thaurissan'],
+        'items': [11000,      # Shadowforge Key (lock 680)
+                  15872,      # Arcanite, Cobalt and Titanium Skeleton Keys open locks as Lockpicking 300, 375 and
+                  43854,      # 400 do (spells 20709, 59404, 59403); Silver, Golden and Truesilver fall short
+                  43853],
+        'done': [],
+        'skill': ('Lockpicking', 250),
+        'text': 'Past the Shadowforge Lock, which takes the Shadowforge Key (quest Dark Iron Legacy, from Franclorn '
+                "Forgewright at Forgewright's Tomb outside), Lockpicking 250, or an Arcanite, Cobalt or Titanium "
+                'Skeleton Key.',
+        'left': 'Left off the route until you can open the lock.',
+    }},
     289: {'Kirtonos the Herald': {
         'items': [13523],     # Blood of Innocents, used on the Brazier of the Herald (lock 1179)
         'done': [5384],       # Kirtonos the Herald: gives one at accept; Jandice, Krastinov and the Blood Steward
@@ -460,8 +478,8 @@ BOSS_VIA = {
         'General Angerforge': [((615.6, -49.8, -60.1),
                                 'Open the Shadowforge Lock to open the walkway into the Manufactory: it takes the '
                                 'Shadowforge Key (quest Dark Iron Legacy, from Franclorn Forgewright at Forgewright\'s '
-                                'Tomb outside), Lockpicking 250, or an Arcanite or Titanium Skeleton Key. It also '
-                                'shuts the Dark Iron Highway\'s giant gate.')],
+                                'Tomb outside), Lockpicking 250, or an Arcanite, Cobalt or Titanium Skeleton Key. It '
+                                'also shuts the Dark Iron Highway\'s giant gate.')],
     },
     229: {
         # in through the stadium's entry door (GO 164726); walking in starts the event
