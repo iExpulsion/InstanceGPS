@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.9.0
+
+### Blackrock Depths
+
+- **Shadowforge Lock:** The way into the Manufactory and the rest of the city runs over a walkway that only the
+  Shadowforge Lock opens. The route now goes to the lock on the way to General Angerforge, and the arrow says what
+  opens it: the Shadowforge Key (quest Dark Iron Legacy), Lockpicking 250, or an Arcanite, Cobalt or Titanium Skeleton
+  Key.
+- **Bosses Past the Lock:** If you can't open the lock, the route ends with the bosses before it, and the boss
+  tracker's tooltip on the ones past it says what the lock takes. In a group they stay on, since someone else may
+  open it.
+- **Bar Door:** The door behind Phalanx needs the Grim Guzzler Key or Private Rocknot's help. Before you kill Plugger
+  Spazzring, the arrow now says to buy two Dark Iron Ale Mugs from him for Rocknot, or pickpocket his key.
+
+### The Nexus
+
+- **Keristrasza:** After Ormorok the Tree-Shaper, the route takes the ramp behind him and drops off the ledge at its
+  end onto the corridor to Keristrasza, about 300 yards shorter. The fall costs a little health.
+
+### Maraudon
+
+- **Tinkerer Gizlock:** All four routes now take Gizlock before Landslide, about 260 yards shorter.
+
 ## 1.8.0
 
 ### Navigation
