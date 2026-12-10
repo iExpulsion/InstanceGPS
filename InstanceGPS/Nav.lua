@@ -59,7 +59,7 @@ local function CellKey(x, y)
 	return math.floor(x / CELL) * 65536 + math.floor(y / CELL)
 end
 
--- Only the current instance's graph is kept: the biggest (The Escape From Durnholde, Shadowfang Keep) take about 20 MB
+-- Only the current instance's graph is kept
 local graphInst, graphSerial = nil, 0
 
 function DN:ReleaseGraph()

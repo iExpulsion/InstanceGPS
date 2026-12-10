@@ -4,9 +4,10 @@ The client gives addons no height, and one map level can hold several walkable l
 corridor runs over the room below it). The player can't change layers without walking the stairs between them, so
 the addon follows the player from node to node of this graph (Nav.lua) and knows the layer by continuity.
 
-Nodes: the navmesh polygons reachable from the routes, cut into CELL-yard grid cells; the pieces of linked polygons
-in one cell within LAYER yards of height make one node, so stacked layers in a cell are separate nodes with no edge
-between them. Edges: polygon links (inside a polygon and across its portals), the build's walk links and bridges
+Nodes: the navmesh polygons reachable from the routes, cut into CELL-yard grid cells, kept within CORRIDOR yards of a
+route (outdoor-sized maps such as Durnholde had 65,000 nodes, most where no one goes, which cost the addon memory and
+time); the pieces of linked polygons in one cell within LAYER yards of height make one node, so stacked layers in a
+cell are separate nodes with no edge between them. Edges: polygon links (inside a polygon and across its portals), the build's walk links and bridges
 (not teleports: the addon finds the player again after one), and one-way drops off the edge of a layer onto one up
 to DROP yards below."""
 import collections, math
@@ -18,9 +19,37 @@ LAYER = 6.0
 DROP = 15.0
 EDGE_STEP = 4.0       # yards between samples along a polygon's edges, so thin corridors reach every cell
 VERTEX_SNAP = 6.0     # yards: a route vertex this far from the navmesh gets no node
+CORRIDOR = 60.0       # yards (2D) from a route's walked segments that the graph covers
 
 
-def build(M, routes, floor_of, cell=CELL):
+def seg_dist(px, py, a, b):
+    """2D distance from (px, py) to segment a-b."""
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    L2 = dx * dx + dy * dy
+    t = 0.0 if L2 == 0 else max(0.0, min(1.0, ((px - a[0]) * dx + (py - a[1]) * dy) / L2))
+    return math.hypot(a[0] + t * dx - px, a[1] + t * dy - py)
+
+
+def corridor_test(routes, width=CORRIDOR):
+    """A function telling whether WoW point (x, y) is within `width` yards of a walked route segment (teleports left
+    out: they'd cover everything between their ends)."""
+    buckets = collections.defaultdict(list)
+    for R in routes:
+        p, tele = R['poly'], set(R.get('tele') or ())
+        for i in range(len(p) - 1):
+            if i + 1 in tele:   # Lua segment i + 1 is a teleport
+                continue
+            a, b = p[i], p[i + 1]
+            for gx in range(int(min(a[0], b[0]) // width) - 1, int(max(a[0], b[0]) // width) + 2):
+                for gy in range(int(min(a[1], b[1]) // width) - 1, int(max(a[1], b[1]) // width) + 2):
+                    buckets[(gx, gy)].append((a, b))
+
+    def near(x, y):
+        return any(seg_dist(x, y, a, b) <= width for a, b in buckets.get((int(x // width), int(y // width)), ()))
+    return near
+
+
+def build(M, routes, floor_of, cell=CELL, corridor=CORRIDOR):
     """routes: the build's route records (poly = WoW x, y, z points). Returns {'nodes': [(x, y, z, mask)], 'cells'
     (each node's grid cell; a cell's nodes are numbered together, lowest first),
     'edges': [(a, b)] (1-based; b negative for a one-way a -> -b), 'vnode': [[node or 0 per vertex] per route],
@@ -83,6 +112,9 @@ def build(M, routes, floor_of, cell=CELL):
             acc[1] += rx
             acc[2] += h
             acc[3] += 1
+    if corridor:
+        near = corridor_test(routes, corridor)
+        pieces = {k: a for k, a in pieces.items() if near(a[0] / a[3], a[1] / a[3])}
 
     def mean(key):
         a = pieces[key]

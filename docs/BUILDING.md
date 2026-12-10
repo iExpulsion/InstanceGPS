@@ -44,13 +44,13 @@ These folders are created by the build and aren't tracked: `cache/`, `dbc/`, `db
 ## Building (from `tools/`)
 
 ```
-python build.py ../InstanceGPS/Data.lua --dbc ../dbc --cache ../cache                full build (~8 min the first time)
+python build.py ../InstanceGPS/Data.lua --dbc ../dbc --cache ../cache                full build (about an hour)
 set DN_MAPS=43,209 & python build.py ../InstanceGPS/Data.lua --dbc ../dbc --cache ../cache   rebuild some instances, merged into the last full build
 python build.py ../InstanceGPS/Data.lua --cache ../cache --write-only                rewrite Data.lua from the last build (seconds)
 python render.py ../InstanceGPS/Data.lua ../png 43                                   draw an instance's routes over its in-game maps
 ```
 
-The build prints a report. `NAV-BRIDGED` lines are straight hops where the navmesh has no connection (drops, doors, elevators); check them with `render.py` or in game. `GRAPH` lines give each instance's walkable graph (`tools/navgraph.py`: the navmesh reachable from the routes, a node per 12-yard cell and walkable layer, which the arrow uses to tell stacked floors apart): its nodes, edges, size in Data.lua, and route points that got no node. `/reload` picks up a new `Data.lua`.
+The build prints a report. `NAV-BRIDGED` lines are straight hops where the navmesh has no connection (drops, doors, elevators); check them with `render.py` or in game. `GRAPH` lines give each instance's walkable graph (`tools/navgraph.py`: the navmesh reachable from the routes and within 60 yards of them, a node per 12-yard cell and walkable layer, which the arrow uses to tell stacked floors apart): its nodes, edges, size in Data.lua, and route points that got no node. `/reload` picks up a new `Data.lua`.
 
 Where to change things:
 
