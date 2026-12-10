@@ -59,18 +59,32 @@ local function CellKey(x, y)
 	return math.floor(x / CELL) * 65536 + math.floor(y / CELL)
 end
 
+-- Only the current instance's graph is kept: the biggest (The Escape From Durnholde, Shadowfang Keep) take about 20 MB
+local graphInst, graphSerial = nil, 0
+
+function DN:ReleaseGraph()
+	if graphInst then
+		graphInst.graphData, graphInst = nil, nil
+		self.gGraph, self.gnode, self.lookedZ = nil, nil, nil
+		if self.wayBack then self.wayBack.G = nil end
+	end
+end
+
 local function Graph(inst)
 	local G = inst.graphData
 	if G == nil then
+		if graphInst ~= inst then DN:ReleaseGraph() end
 		G = false
 		local s, at, masks = inst.graph, inst.graphAt, inst.graphMasks
 		local mw, cw = at and at[5] or 1, at and at[6] or 2
 		local stride = 3 * cw + mw
 		local n = s and at and masks and #s / stride or 0
 		if n > 0 then
-			G = { n = n, x = {}, y = {}, z = {}, mask = {}, adjStart = {}, adj = {}, w = {},
+			graphSerial = graphSerial + 1
+			G = { n = n, serial = graphSerial, x = {}, y = {}, z = {}, mask = {}, adjStart = {}, adj = {},
 			      dist = {}, prev = {}, seen = {}, depth = {}, queue = {}, near = {}, leg = {}, legSeg = {},
-			      prefer = {}, heapN = {}, heapK = {}, path = {}, pathN = 0, segLeft = {},
+			      prefer = {}, heapN = {}, heapK = {}, heapCap = 0, path = {}, pathN = 0, pathCap = 0, segLeft = {},
+			      goalX = {}, goalY = {}, goalN = 0,
 			      stamp = 0, nearStamp = 0, legStamp = 0, preferStamp = 0 }
 			local PV, deg = DN.PACK_VALUE, G.depth   -- depth counts out-edges here, and is cleared after
 			local function read(str, i, width)
@@ -84,68 +98,65 @@ local function Graph(inst)
 				local o = (i - 1) * stride + 1
 				G.x[i], G.y[i] = at[1] + read(s, o, cw) + 0.5, at[2] + read(s, o + cw, cw) + 0.5
 				G.z[i], G.mask[i] = at[3] + read(s, o + 2 * cw, cw) + 0.5, masks[read(s, o + 3 * cw, mw) + 1]
-				deg[i], G.dist[i], G.prev[i], G.seen[i], G.queue[i], G.path[i] = 0, 0, 0, 0, 0, 0
+				deg[i], G.dist[i], G.prev[i], G.seen[i] = 0, 0, 0, 0
 				G.near[i], G.leg[i], G.legSeg[i], G.prefer[i] = 0, 0, 0, 0
 				local key = CellKey(G.x[i], G.y[i])
 				nextIn[i] = 0
 				if head[key] then nextIn[last[key]] = i else head[key] = i end
 				last[key] = i
 			end
-			-- the edges as pairs (b negative: one way): the grid's, then the listed others
-			local e, ne = {}, 0
-			local grid = inst.graphGrid or ""
-			for i = 1, math.min(n, #grid / 2) do
-				local g = read(grid, (i - 1) * 2 + 1, 2)
-				for d = 1, 4 do
-					local layer = math.floor(g / 8 ^ (4 - d)) % 8
-					if layer > 0 then
-						local j = head[CellKey(G.x[i], G.y[i]) + GRID_DX[d] * 65536 + GRID_DY[d]] or 0
-						for _ = 2, layer do j = j ~= 0 and nextIn[j] or 0 end
-						if j ~= 0 then
-							e[ne + 1], e[ne + 2], ne = i, j, ne + 2
+			-- the edges (b negative: one way), the grid's then the listed others, read twice: counted, then linked
+			local grid, listed, width = inst.graphGrid or "", inst.graphEdges or "", at[4]
+			local off = 64 ^ width / 2
+			local function edges(each)
+				for i = 1, math.min(n, #grid / 2) do
+					local g = read(grid, (i - 1) * 2 + 1, 2)
+					for d = 1, 4 do
+						local layer = math.floor(g / 8 ^ (4 - d)) % 8
+						if layer > 0 then
+							local j = head[CellKey(G.x[i], G.y[i]) + GRID_DX[d] * 65536 + GRID_DY[d]] or 0
+							for _ = 2, layer do j = j ~= 0 and nextIn[j] or 0 end
+							if j ~= 0 then each(i, j) end
 						end
 					end
 				end
+				for k = 1, #listed, 2 * width do
+					each(read(listed, k, width) - off, read(listed, k + width, width) - off)
+				end
 			end
-			local listed, width = inst.graphEdges or "", at[4]
-			local off = 64 ^ width / 2
-			for k = 1, #listed, width do
-				ne = ne + 1
-				e[ne] = read(listed, k, width) - off
-			end
-			for k = 1, ne, 2 do
-				local a, b = e[k], e[k + 1]
+			edges(function(a, b)
 				deg[a] = deg[a] + 1
 				if b > 0 then deg[b] = deg[b] + 1 end
-			end
-			local start, pos = G.adjStart, 1
+			end)
+			local start, adj, pos = G.adjStart, G.adj, 1
 			for i = 1, n do
 				start[i], pos = pos, pos + deg[i]
 				deg[i] = start[i]
 			end
 			start[n + 1] = pos
-			local adj, w, x, y, z = G.adj, G.w, G.x, G.y, G.z
-			local function link(a, b)
-				local k = deg[a]
-				local dx, dy, dz = x[b] - x[a], y[b] - y[a], z[b] - z[a]
-				adj[k], w[k], deg[a] = b, sqrt(dx * dx + dy * dy + dz * dz), k + 1
-			end
-			for k = 1, ne, 2 do
-				local a, b = e[k], e[k + 1]
-				if b > 0 then
-					link(a, b)
-					link(b, a)
+			for k = 1, pos - 1 do adj[k] = 0 end   -- in order, so the links below land in the array part
+			edges(function(a, b)
+				if b < 0 then
+					b = -b   -- one way: a drop
 				else
-					link(a, -b)   -- one way: a drop
+					adj[deg[b]], deg[b] = a, deg[b] + 1
 				end
-			end
+				adj[deg[a]], deg[a] = b, deg[a] + 1
+			end)
 			for i = 1, n do deg[i] = 0 end
-			for k = 1, pos do G.heapN[k], G.heapK[k] = 0, 0 end
+			graphInst = inst
 		end
 		inst.graphData = G
 	end
 	return G or nil
 end
+
+-- An edge's length: the straight line between its nodes
+local function EdgeLen(G, a, b)
+	local dx, dy, dz = G.x[b] - G.x[a], G.y[b] - G.y[a], G.z[b] - G.z[a]
+	return sqrt(dx * dx + dy * dy + dz * dz)
+end
+DN.EdgeLen = EdgeLen
 DN.Graph = Graph
 
 local function OnLevel(G, i, lv)
@@ -212,9 +223,10 @@ end
 -- player's height pz, that decides instead.
 local function Nearest(G, x, y, lv, prefer, lostZ, pz)
 	local best, bestS, r2 = nil, huge, REACQUIRE * REACQUIRE
-	local mark, s = G.prefer, G.preferStamp
+	local mark, s, X = G.prefer, G.preferStamp, G.x
 	for i = 1, G.n do
-		if OnLevel(G, i, lv) then
+		local dx = X[i] - x
+		if dx <= REACQUIRE and dx >= -REACQUIRE and OnLevel(G, i, lv) then
 			local d2 = D2(G, i, x, y)
 			if d2 <= r2 then
 				local score = sqrt(d2)
@@ -233,7 +245,7 @@ end
 -- The build gives each vertex its node (vnode, from the vertex's height); points a server module added or recorded
 -- have no height and get theirs by following the path from the last known node.
 local function RouteNodes(G, route, inst)
-	if route.gFor == G then return end
+	if route.gFor == G.serial then return end
 	local p = route.path
 	local n = #p / 3
 	local vn = DN.VertexNodes(inst, route)
@@ -278,7 +290,7 @@ local function RouteNodes(G, route, inst)
 		vnodes[i + 1] = cur
 	end
 	start[n] = k + 1
-	route.gFor, route.gsegStart, route.gseg, route.gvnode = G, start, list, vnodes
+	route.gFor, route.gsegStart, route.gseg, route.gvnode = G.serial, start, list, vnodes
 end
 
 -- Whether route segment i passes near the player's node (G.near)
@@ -377,23 +389,44 @@ local function RouteLeft(route, i, target)
 	return left
 end
 
+-- The straight line from node v to the nearest of LegWay's goals
+local function GoalBound(G, v)
+	local gx, gy, x, y, h = G.goalX, G.goalY, G.x[v], G.y[v], huge
+	for g = 1, G.goalN do
+		local dx, dy = gx[g] - x, gy[g] - y
+		local d = dx * dx + dy * dy
+		if d < h then h = d end
+	end
+	return sqrt(h)
+end
+
 -- Off the route: the walk on the graph from the player's node into the leg (segments first..last) that is shortest
 -- counting the route left from where it joins to the leg's end, into G.path[1..pathN]: the nearest point of the leg
 -- can be its far start (a hand-picked boss in the next room, its leg coming round from the other side). Returns the
 -- node it joins at and the segment that node is on, or nil when the player's node is on the leg already or the leg
 -- can't be reached.
+-- Searched A* fashion: no way through a node is shorter than its walk so far plus the straight line from it to the leg's
+-- end or to the start of a teleport on the leg (counted as 0), the nearest of those (G.goalX/goalY[1..goalN]). Outdoors
+-- a plain search spread over most of Durnholde's 65,000 nodes.
 local function LegWay(G, route, first, last, src)
 	G.legStamp = G.legStamp + 1
 	local ls, leg, legSeg, start, list = G.legStamp, G.leg, G.legSeg, route.gsegStart, route.gseg
 	local p, segLeft, acc = route.path, G.segLeft, 0
+	local gx, gy = G.goalX, G.goalY
+	gx[1], gy[1] = p[last * 3 + 1], p[last * 3 + 2]
+	local goals = 1
 	for i = last, first, -1 do
 		segLeft[i] = acc
-		if not route.teleAt[i] then
-			local a, b = (i - 1) * 3, i * 3
+		local a, b = (i - 1) * 3, i * 3
+		if route.teleAt[i] then
+			goals = goals + 1
+			gx[goals], gy[goals] = p[a + 1], p[a + 2]
+		else
 			local dx, dy = p[b + 1] - p[a + 1], p[b + 2] - p[a + 2]
 			acc = acc + sqrt(dx * dx + dy * dy)
 		end
 	end
+	G.goalN = goals
 	for i = first, last do
 		for k = start[i], start[i + 1] - 1 do
 			local v = list[k]
@@ -404,12 +437,13 @@ local function LegWay(G, route, first, last, src)
 	if leg[src] == ls then return nil end
 	G.stamp = G.stamp + 1
 	local st, seen, dist, prev, hN, hK = G.stamp, G.seen, G.dist, G.prev, G.heapN, G.heapK
-	local adjStart, adj, w = G.adjStart, G.adj, G.w
+	local adjStart, adj = G.adjStart, G.adj
 	seen[src], dist[src], prev[src] = st, 0, 0
-	hN[1], hK[1] = src, 0
+	hN[1], hK[1] = src, GoalBound(G, src)
 	local size, join, best = 1, nil, huge
 	while size > 0 and hK[1] < best do
-		local u, du = hN[1], hK[1]
+		local u, key = hN[1], hK[1]
+		local du = dist[u]
 		hN[1], hK[1] = hN[size], hK[size]
 		size = size - 1
 		local i = 1
@@ -421,7 +455,7 @@ local function LegWay(G, route, first, last, src)
 			hN[i], hK[i], hN[m], hK[m] = hN[m], hK[m], hN[i], hK[i]
 			i = m
 		end
-		if du <= dist[u] then
+		if key <= du + GoalBound(G, u) then   -- else a longer way, pushed before a shorter one was found
 			if leg[u] == ls then
 				-- this node, then to the end of its segment and along the rest of the leg
 				local o = legSeg[u] * 3   -- vertex legSeg + 1
@@ -430,12 +464,17 @@ local function LegWay(G, route, first, last, src)
 				if total < best then join, best = u, total end
 			end
 			for k = adjStart[u], adjStart[u + 1] - 1 do
-				local v, nd = adj[k], du + w[k]
+				local v = adj[k]
+				local nd = du + EdgeLen(G, u, v)
 				if seen[v] ~= st or nd < dist[v] then
 					seen[v], dist[v], prev[v] = st, nd, u
 					size = size + 1
+					if size > G.heapCap then
+						G.heapCap = size
+						hN[size], hK[size] = 0, 0
+					end
 					local c = size
-					hN[c], hK[c] = v, nd
+					hN[c], hK[c] = v, nd + GoalBound(G, v)
 					while c > 1 do
 						local pa = math.floor(c / 2)
 						if hK[pa] <= hK[c] then break end
@@ -451,6 +490,8 @@ local function LegWay(G, route, first, last, src)
 	while v ~= 0 do
 		m, v = m + 1, prev[v]
 	end
+	for k = G.pathCap + 1, m do G.path[k] = 0 end
+	G.pathCap = max(G.pathCap, m)
 	G.pathN, v = m, join
 	for k = m, 1, -1 do
 		G.path[k], v = v, prev[v]

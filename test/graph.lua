@@ -281,4 +281,14 @@ for i, v in ipairs(R.gvnode) do
 	if v ~= 0 and built[i] ~= 0 and math.abs(G.z[v] - G.z[built[i]]) < 6 then layer = layer + 1 end
 end
 print("traced vertex nodes:", layer == #built and same >= 0.8 * #built, same, layer, #built)
+
+-- Only the current instance's graph is kept: Shadowfang Keep's went when Scholomance's was made, and leaving the
+-- instance frees Scholomance's (nothing holds it any more)
+local held = setmetatable({ DN.Graph(I) }, { __mode = "v" })
+local otherGone = NS.Instances[33].graphData == nil
+MOCK.inInstance = false
+MOCK.Fire("ZONE_CHANGED_NEW_AREA")
+MOCK.Tick(0.2)
+collectgarbage("collect")
+print("one graph kept:", otherGone and I.graphData == nil and held[1] == nil)
 print("graph test done")

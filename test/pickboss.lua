@@ -30,7 +30,8 @@ local function walkFrom(from)
 		if not u then return dist end
 		done[u] = true
 		for k = G.adjStart[u], G.adjStart[u + 1] - 1 do
-			local v, nd = G.adj[k], du + G.w[k]
+			local v = G.adj[k]
+			local nd = du + DN.EdgeLen(G, u, v)
 			if not dist[v] or nd < dist[v] then dist[v] = nd end
 		end
 	end

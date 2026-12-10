@@ -775,6 +775,7 @@ function DN:DetectInstance()
 			self.run.lastSeen = time()
 			if inst ~= self.inst then self.run.left = true end
 		end
+		if inst ~= self.inst then self:ReleaseGraph() end
 		self.inst, self.run, self.navTarget, self.progress, self.px = inst, nil, nil, nil, nil
 		self.bossSeenHostile, self.recentDeaths, self.remaining = nil, {}, nil
 		wipe(self.wp)
