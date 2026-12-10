@@ -857,13 +857,19 @@ def build(D, fixups):
             # Shortcut routes (the addon's experimental option): the same routes also dropping off ledges, added
             # beside the plain ones, which stay the default. Kept only when no route gets longer to walk and they
             # save something: a drop can lead the boss order astray (Blackfathom Deeps: a one-way drop the order
-            # counted on, the walk then needing a hop round).
+            # counted on, the walk then needing a hop round). When that happens with a jump over a wall taken, the
+            # ledges are tried again without jumps (Karazhan: one by the entrance cost 851 yd).
             if cfg.DROP_ROUTES and cfg.VMAPS_DIR:
-                drop_rep = []
-                dropped, _ = nav(True, drop_rep)
-                worse = len(dropped) != len(routes) or any(a['length'] > b['length'] + 1
-                                                           for a, b in zip(dropped, routes))
-                saved = sum(b['length'] for b in routes) - sum(a['length'] for a in dropped)
+                for kind in (True, 'plain'):
+                    drop_rep = []
+                    dropped, _ = nav(kind, drop_rep)
+                    worse = len(dropped) != len(routes) or any(a['length'] > b['length'] + 1
+                                                               for a, b in zip(dropped, routes))
+                    saved = sum(b['length'] for b in routes) - sum(a['length'] for a in dropped)
+                    jumped = any(r.startswith('DROP-USED') and r.endswith('over an obstacle') for r in drop_rep)
+                    if (not worse and saved > 1) or not jumped:
+                        break
+                    report.append('JUMPS-KEPT-OUT %d %s (%+.0f yd with them)' % (mapid, m[5], -saved))
                 report.extend(r for r in drop_rep if r.startswith(('DROPS ', 'DROP-USED')))
                 if not worse and saved > 1:
                     # only the routes a drop shortens; the addon swaps each for its twin (same name, faction,

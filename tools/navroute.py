@@ -19,6 +19,7 @@ class NavRouter:
         self.label = {}                              # (a, b) -> arrow hint for this teleport
         self.door = {}                               # poly -> bosses that must be dead to walk through
         self.drop = {}                               # (a, b) -> yards down, for ledge hops (add_drops)
+        self.jump = {}                               # (a, b) -> whether that hop jumps something at the edge first
         self.used_drops = set()                      # the ones a route took, for the report
         self.route_drops = 0                         # drops the current route takes (its length leaves out their cost)
 
@@ -68,7 +69,7 @@ class NavRouter:
             self.extra[pb][pa] = L
             self.kind[(pb, pa)] = ('bridge', ptb, pta)
 
-    def add_drops(self, mapid, V):
+    def add_drops(self, mapid, V, jumps=True):
         """Ledges down (config DROP_*), one hop per ledge and landing polygon pair, the shortest. A ledge whose
         landing is right at another ledge's edge is left out: the two make one longer fall (Ahn'kahet: 13.7 then
         13.5 yd), and their points bunch up for the arrow (Wailing Caverns)."""
@@ -87,19 +88,23 @@ class NavRouter:
                 continue
             wx, wy, _ = navmesh.rc_to_wow(edge)
             # the navmesh has floors but no walls: the collision says whether the way down is open
-            if not V.drop_ok(navmesh.rc_to_wow(edge), navmesh.rc_to_wow(land)):
+            how = V.drop_ok(navmesh.rc_to_wow(edge), navmesh.rc_to_wow(land))
+            if not how or (how == 'jump' and not jumps):
                 walled.add((poly, j))
                 continue
             blocked = any(math.hypot(wx - x, wy - y) <= r for x, y, r in cfg.NO_DROPS.get(mapid, ()))
             free = j not in self.M.polys[poly].links and j not in self.extra[poly]
             L = math.hypot(land[0] - edge[0], land[2] - edge[2])
-            if not blocked and free and ((poly, j) not in best or L < best[(poly, j)][0]):
-                best[(poly, j)] = (L, edge, land)
-        for (poly, j), (L, edge, land) in best.items():
+            # a plain drop beats one over an obstacle on the same pair; then the shorter
+            rank = (how == 'jump', L)
+            if not blocked and free and ((poly, j) not in best or rank < best[(poly, j)][0]):
+                best[(poly, j)] = (rank, edge, land, how)
+        for (poly, j), ((_, L), edge, land, how) in best.items():
             self.extra[poly][j] = L + cfg.DROP_PENALTY
             self.kind[(poly, j)] = ('bridge', edge, land)
-            self.label[(poly, j)] = cfg.DROP_HINT
+            self.label[(poly, j)] = cfg.JUMP_DROP_HINT if how == 'jump' else cfg.DROP_HINT
             self.drop[(poly, j)] = edge[1] - land[1]
+            self.jump[(poly, j)] = how == 'jump'
         return len(best), len(walled)
 
     def add_door(self, pos, radius, req):
@@ -208,7 +213,8 @@ class NavRouter:
             if (a, b) in self.drop and (a, b) not in self.used_drops:
                 self.used_drops.add((a, b))
                 x, y, z = navmesh.rc_to_wow(pa)
-                self.report.append('DROP-USED %s at %.1f, %.1f, %.1f down %.1f yd' % (self.tag, x, y, z, self.drop[(a, b)]))
+                self.report.append('DROP-USED %s at %.1f, %.1f, %.1f down %.1f yd%s' % (
+                    self.tag, x, y, z, self.drop[(a, b)], ' over an obstacle' if self.jump.get((a, b)) else ''))
             pieces.append((self.M.straight_path(cur_start, pa, cur_polys, cfg.WALL_MARGIN), tele_before, hint))
             # truthy when a teleport comes first: its hint text, or True for the default one
             tele_before = (self.label.get((a, b)) or True) if kind == 'tele' else False
@@ -261,7 +267,8 @@ def unlock_for(mapid, pos):
 
 def nav_routes(M, mapid, m, routes_in, blist, go_by_map, got, report, order_bosses, boss_precedence, rdp, d2,
                escorts=None, drops=False):
-    """drops: also jump down ledges (NavRouter.add_drops); each route's length then leaves out DROP_PENALTY."""
+    """drops: also jump down ledges (NavRouter.add_drops), 'plain' leaving out those over a wall; each route's
+    length then leaves out DROP_PENALTY."""
     tag = '%d %s' % (mapid, m[5])
     R0 = NavRouter(M, report, tag)
     tele = cfg.TELEPORTS.get(mapid, {})
@@ -278,10 +285,10 @@ def nav_routes(M, mapid, m, routes_in, blist, go_by_map, got, report, order_boss
     for pos, radius, req in cfg.DOORS.get(mapid, []):
         R0.add_door(pos, radius, req)
     if drops:
-        import vmaps
-        V = vmaps.VMap(cfg.VMAPS_DIR, mapid)
+        import terrain, vmaps
+        V = vmaps.VMap(cfg.VMAPS_DIR, mapid, terrain.Terrain(cfg.MAPS_DIR, mapid))
         if V.ok:
-            report.append('DROPS %s %d ledges, %d walled off' % ((tag,) + R0.add_drops(mapid, V)))
+            report.append('DROPS %s %d ledges, %d walled off' % ((tag,) + R0.add_drops(mapid, V, drops != 'plain')))
         else:
             report.append('DROPS %s none: no collision data for the map' % tag)
     M.router = R0   # its teleports, walk links and bridges, for navgraph.py

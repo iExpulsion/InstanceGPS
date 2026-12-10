@@ -31,9 +31,9 @@ These folders are created by the build and aren't tracked: `cache/`, `dbc/`, `db
    ```
    docker run --rm -v azerothcore-wotlk_ac-client-data:/data -v "C:\azerothcore\mmaps:/out" alpine sh -c "cp /data/mmaps/* /out/"
    ```
-   **Optional: the collision geometry** (vmaps, from the same volume), for the shortcut routes that drop down ledges. The navmesh has floors but no walls, so each ledge it shows is checked against the collision for a clear way down (`tools/vmaps.py`, which needs `pip install numpy`). Set `AC_VMAPS` to it; without it the build makes no shortcut routes.
+   **Optional: the collision geometry** (vmaps, from the same volume), for the shortcut routes that drop down ledges. The navmesh has floors but no walls, so each ledge it shows is checked against the collision for a clear way down, or a low wall to jump over (`tools/vmaps.py`, which needs `pip install numpy`). Set `AC_VMAPS` to it; without it the build makes no shortcut routes. The collision has buildings and rocks but not the ground, so for drops onto open ground also set `AC_MAPS` to the terrain heights (`maps`, from the same volume; `tools/terrain.py`).
    ```
-   docker run --rm -v azerothcore-wotlk_ac-client-data:/data -v "C:\azerothcore:/out" alpine sh -c "cp -r /data/vmaps /out/"
+   docker run --rm -v azerothcore-wotlk_ac-client-data:/data -v "C:\azerothcore:/out" alpine sh -c "cp -r /data/vmaps /data/maps /out/"
    ```
 4. **The client's DBCs** (from `tools/`). `dbc/` gets what the client actually loads, `dbc_stock/` Blizzard's own copies without add-on patches:
    ```

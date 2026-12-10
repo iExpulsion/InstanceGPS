@@ -13,6 +13,10 @@ import numpy as np
 MAGIC = b'VMAP_4.8'
 MOD_M2, MOD_HAS_BOUND = 1, 4
 MID = 0.5 * 64 * 533.3333
+# yards above the ledge: a body stands KNEE to BODY tall; a jump clears what's under JUMP_CLEAR (a player's jump peaks
+# about 1.64 yd up: launch speed 7.96 yd/s against gravity 19.29), with a body's height clear over it
+KNEE, BODY = 0.7, 1.8
+JUMP_CLEAR = 1.4
 
 
 def to_internal(p):
@@ -122,10 +126,11 @@ def _ray_tris(o, d, tris, tmax):
 
 
 class VMap:
-    """One map's collision: every model spawned in its tiles (or the one global model of an untiled map)."""
+    """One map's collision: every model spawned in its tiles (or the one global model of an untiled map), and its
+    terrain (terrain.Terrain) when given, for floors on open ground."""
 
-    def __init__(self, vmap_dir, mapid):
-        self.dir, self.spawns, self.models = vmap_dir, {}, {}
+    def __init__(self, vmap_dir, mapid, terrain=None):
+        self.dir, self.spawns, self.models, self.terrain = vmap_dir, {}, {}, terrain
         tiles = glob.glob(os.path.join(vmap_dir, '%03d_*.vmtile' % mapid))
         for path in tiles:
             r = _Reader(open(path, 'rb').read())
@@ -194,20 +199,36 @@ class VMap:
     def clear(self, a, b, ignore_m2=False):
         return self.hit(a, b, ignore_m2) is None
 
+    def down(self, x, y, top, bottom):
+        """The height of the first floor straight down from top to bottom at (x, y), collision or terrain, or None."""
+        t = self.hit((x, y, top), (x, y, bottom))
+        h = top - t if t is not None else None
+        ground = self.terrain.height(x, y) if self.terrain else None
+        if ground is not None and bottom <= ground <= top and (h is None or ground > h):
+            h = ground
+        return h
+
     def drop_ok(self, edge, land):
-        """A ledge the navmesh found (edge middle, landing just past it; WoW coordinates) is a real way down: from
-        half a yard back, knee and head height are clear to 2 yd past the edge (no wall, no railing), and straight
-        down from 1.5 yd past it the first thing hit is the landing floor (no floor between: a wall with a lower room
+        """Whether a ledge the navmesh found (edge middle, landing just past it; WoW coordinates) is a real way down:
+        'drop', 'jump' (over something at the edge no higher than JUMP_CLEAR) or False. From half a yard back to 2 yd
+        past the edge, a body's height above the edge (or above what's jumped) is clear, and straight down from 1.5 yd
+        past it the first floor (collision or terrain) is the landing (no floor between: a wall with a lower room
         behind it, Scholomance's library over Jandice's room). Errs toward no: a rocky lip sloping off first fails."""
         nx, ny = land[0] - edge[0], land[1] - edge[1]
         L = math.hypot(nx, ny)
-        ok = L > 1e-3
-        if ok:
-            nx, ny = nx / L, ny / L
-            for h in (0.7, 1.8):
-                ok = ok and self.clear((edge[0] - 0.5 * nx, edge[1] - 0.5 * ny, edge[2] + h),
-                                       (edge[0] + 2 * nx, edge[1] + 2 * ny, edge[2] + h))
-            x, y = edge[0] + 1.5 * nx, edge[1] + 1.5 * ny
-            down = ok and self.hit((x, y, edge[2] + 1.0), (x, y, land[2] - 3))
-            ok = ok and down is not None and abs((edge[2] + 1.0 - down) - land[2]) <= 1.5
-        return ok
+        if L <= 1e-3:
+            return False
+        nx, ny = nx / L, ny / L
+
+        def clear(h):
+            return self.clear((edge[0] - 0.5 * nx, edge[1] - 0.5 * ny, edge[2] + h),
+                              (edge[0] + 2 * nx, edge[1] + 2 * ny, edge[2] + h))
+        x, y = edge[0] + 1.5 * nx, edge[1] + 1.5 * ny
+        floor = self.down(x, y, edge[2] + 1.0, land[2] - 3)
+        kind = False
+        if floor is not None and abs(floor - land[2]) <= 1.5:
+            if all(clear(h) for h in (KNEE, 1.0, 1.25, 1.5, BODY)):
+                kind = 'drop'
+            elif all(clear(JUMP_CLEAR + h / 4) for h in range(1, int(BODY * 4) + 1)):
+                kind = 'jump'
+        return kind
