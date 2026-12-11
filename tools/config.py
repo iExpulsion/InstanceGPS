@@ -593,6 +593,7 @@ HINT_ITEMS = {
     (229, 'Urok Doomhowl', 0): [12534],           # Omokk's Head, spell 16447 at Urok's Tribute Pile
     (309, "Gahz'ranka", 0): [19974],              # Mudskunk Lure, spell 24325 at Pagle's Point
     (578, 'Varos Cloudstrider', 0): [37860, 37815, 37859],   # Ruby, Emerald, Amber Essence: summon the drake
+    **{(560, 'Lieutenant Drake', n): [25853] for n in range(2, 7)},   # Pack of Incendiary Bombs, spell 32744, barrels
 }
 
 

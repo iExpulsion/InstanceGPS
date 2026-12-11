@@ -927,16 +927,46 @@
      "x": 2375.5,
      "y": 1175.5,
      "z": 65.3,
-     "hint": "Talk to Erozion: 'I need a pack of incendiary bombs.' (needs quest Taretha's Diversion)."
+     "hint": "Turn in Old Hillsbrad, take Taretha's Diversion, then ask Erozion: 'I need a pack of incendiary bombs.' Without Old Hillsbrad (from Andormu, outside), a group member who has it plants the bombs."
+    },
+    {
+     "x": 2381.8,
+     "y": 1170.3,
+     "z": 66.5,
+     "hint": "With the bombs, talk to Brazen: 'I'm ready to go to Durnholde Keep.' to fly there instead of riding."
+    },
+    {
+     "x": 2151.7,
+     "y": 248.6,
+     "z": 53.9,
+     "hint": "Barrel 1 of 5 in the internment lodges: use the incendiary bombs on it."
+    },
+    {
+     "x": 2168.7,
+     "y": 244.4,
+     "z": 53.7,
+     "hint": "Barrel 2 of 5: use the incendiary bombs on it."
     },
     {
      "x": 2176.0,
      "y": 265.2,
      "z": 53.6,
-     "hint": "Use the incendiary bombs on 5 Barrels in the internment lodges. Lieutenant Drake appears ~18 sec after the 5th."
+     "hint": "Barrel 3 of 5: use the incendiary bombs on it."
+    },
+    {
+     "x": 2199.2,
+     "y": 272.6,
+     "z": 54.0,
+     "hint": "Barrel 4 of 5: use the incendiary bombs on it."
+    },
+    {
+     "x": 2213.6,
+     "y": 247.5,
+     "z": 53.6,
+     "hint": "Barrel 5 of 5: use the incendiary bombs on it. Lieutenant Drake comes about 18 sec later, at the top of the keep."
     }
    ],
-   "source": "gossip_menu_option 7769 + smart_scripts 18723 (add item 25853), conditions 15/7769 (quest 10283); instance_old_hillsbrad.cpp:152-162 (5 barrels -> EVENT_SUMMON_LIEUTENANT 18s, at 2172.76,149.54,87.98); Erozion spawn 83475; barrel = GO 182589 spawn 21789 (6 barrels around x2150-2227,y244-273; 9 more around x2056-2119,y42-130)",
+   "source": "gossip_menu_option 7769 + smart_scripts 18723 (add item 25853), conditions 15/7769 (quest 10283); quest 10282 Old Hillsbrad (Andormu 20130 -> Erozion), 10283 starts at Erozion; Brazen 18725 gossip 7959 (needs item 25853, casts 32892 Brazen Taxi), spawn 2381.76,1170.31; instance_old_hillsbrad.cpp:152-162 (any 5 barrels -> EVENT_SUMMON_LIEUTENANT 18s, at 2172.76,149.54,87.98); Erozion spawn 83475; barrels = GO 182589 spawns 21780, 21790, 21789, 21788, 21783 (the north lodges; 21786 there too, 9 more around x2056-2119,y42-130)",
    "confidence": "high",
    "boss": "Lieutenant Drake"
   },
@@ -947,7 +977,7 @@
      "x": 2231.9,
      "y": 120.0,
      "z": 82.3,
-     "hint": "Talk to Thrall in his cell: 'We are ready to get you out of here, Thrall. Let's go!' Escort him; Skarloc ambushes on the road."
+     "hint": "Talk to Thrall in his cell: 'We are ready to get you out of here, Thrall. Let's go!' Escort him; Skarloc ambushes on the road. If Thrall dies, Erozion brings him back where the escort last stopped: talk to him again."
     }
    ],
    "source": "old_hillsbrad.cpp:213-243 (npc_thrall_old_hillsbrad gossip starts escort); gossip_menu_option 7499 + conditions 15/7499 (bombs placed); Skarloc summoned at waypoint 28 (1995.78,277.46,66.64); Thrall spawn 83989",
@@ -967,16 +997,16 @@
      "x": 2486.9,
      "y": 626.4,
      "z": 58.1,
-     "hint": "At Tarren Mill talk to Thrall again: 'We're ready, Thrall.'"
+     "hint": "At Tarren Mill talk to Thrall again: 'We're ready, Thrall.' On the way to Taretha, guards attack at the barn, the church and the inn."
     },
     {
      "x": 2660.5,
      "y": 659.2,
      "z": 62.0,
-     "hint": "At Taretha talk to Thrall: 'We're ready, Thrall.' The Epoch Hunter's dragons then arrive."
+     "hint": "At Taretha talk to Thrall: 'We're ready, Thrall.' The Epoch Hunter's dragons then arrive. After the Epoch Hunter, Erozion appears: turn in Escape from Durnholde, then Return to Andormu outside."
     }
    ],
-   "source": "old_hillsbrad.cpp:220-224 (menus 7830/7840/7853 by escort stage); waypoints 60/94 pause the escort; gossip_menu_option 7830->7829->7831 'Tarren Mill.', 7840/7853 'We're ready, Thrall.'; positions = thrallPositions[] in instance_old_hillsbrad.cpp:32-39",
+   "source": "old_hillsbrad.cpp:220-224 (menus 7830/7840/7853 by escort stage); waypoints 60/94 pause the escort; guards summoned at waypoints 67 (barn), 82 (church), 91 (inn); quests 10284 Escape from Durnholde ends at Erozion, 10285 Return to Andormu starts there; gossip_menu_option 7830->7829->7831 'Tarren Mill.', 7840/7853 'We're ready, Thrall.'; positions = thrallPositions[] in instance_old_hillsbrad.cpp:32-39",
    "confidence": "high",
    "boss": "Epoch Hunter"
   },
