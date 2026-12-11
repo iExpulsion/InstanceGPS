@@ -31,6 +31,7 @@ With QuestGPS loaded too, the two work as one inside dungeons and raids:
 - **One tracker.** The boss tracker gives way to a card at the top of QuestGPS's tracker: where the arrow leads, how far, which boss of how many you're on, and what comes after. Right-click it for InstanceGPS's menu. Pick Show InstanceGPS's Tracker on the card's menu to keep InstanceGPS's own, and Merge with QuestGPS's Tracker on its menu to fold it back (or Use QuestGPS's Tracker on the Boss Tracker page). InstanceGPS's own tracker also comes back wherever QuestGPS folds or hides its tracker in dungeons.
 - **Your quests on the route.** The objectives and turn-ins of the quests in your log that are inside the instance become stops on the way to the next boss (the first time the route passes them, where it passes them more than once), with the arrow leading to each and a "!" or "?" ring on the dungeon map. Click a ring, or pick Skip This Quest Stop in the menu, to skip one. Untick Quest Objectives on the Route (Route page) to leave them out.
 - **One arrow.** QuestGPS's arrow leads you to the instance; inside, InstanceGPS's takes over.
+- **Quests Only.** When QuestGPS's route brings you in and you're on your own, the run ends at the last quest stop instead of the last boss: the bosses on the way are still led to, the card counts the quests left, and once they're done it says Quests Done Here. Pick Full Clear on the card's or the tracker's menu to go on to every boss, or untick Quests Only When QuestGPS Leads In (Route page) to always clear.
 
 ### Server Modules
 

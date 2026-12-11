@@ -196,7 +196,89 @@ function DN:UpdateQuestStops()
 	end
 	table.sort(list, function(a, b) return a.anchor < b.anchor end)
 	self.questStops = list
+	-- what QuestGPS has in here that isn't on the route (too far from it, on another wing's)
+	self.questsUnplaced = #entries - #list
 	self:Fire("QUESTS_CHANGED")
+end
+
+-------------------------------------------------------------------------------- Quests Only
+
+-- A run QuestGPS's route brought the player in for ends at the last quest stop on the route (run.mode "quests");
+-- the bosses before it are still led to, since the route's order is what gets through the doors. Otherwise a Full
+-- Clear ("full").
+
+-- The mode a new run starts in: Quests Only when QuestGPS's route has something to do in here, the player is solo,
+-- and the option is on
+function DN:AutoMode(inst)
+	local q = self:QuestGPS()
+	local grouped = GetNumPartyMembers() > 0 or GetNumRaidMembers() > 0
+	local led = q and q.RouteLeadsInto and self.opt.questsOnlyAuto and self.opt.questStops and not grouped
+		and q.RouteLeadsInto(inst.mapId)
+	return led and "quests" or "full"
+end
+
+function DN:QuestsOnly()
+	return self.run ~= nil and self.run.mode == "quests" and self.opt.questStops and self:QuestGPS() ~= nil
+end
+
+-- Whether Quests Only ends the run now: everything QuestGPS has in here is on the route. With anything off it, the
+-- bosses stay targets so the player still gets there.
+function DN:QuestsLimit()
+	return self:QuestsOnly() and (self.questsUnplaced or 0) == 0
+end
+
+function DN:SetRunMode(mode)
+	if self.run then
+		self.run.mode = mode
+		self:Fire("RUN_CHANGED")
+		self:Fire("QUESTS_CHANGED")
+	end
+end
+
+local function OpenOn(self, q, route)
+	return q.onRoute == route and not self:QuestSkipped(q)
+end
+
+-- The anchor of the last open quest stop on `route`, or nil when none is left
+function DN:LastQuestAnchor(route)
+	local last
+	for _, q in ipairs(self.questStops or NONE) do
+		if OpenOn(self, q, route) and (not last or q.anchor > last) then last = q.anchor end
+	end
+	return last
+end
+
+-- Whether boss k of `route` comes after the last quest stop of a Quests Only run, so it isn't needed
+function DN:PastQuests(route, k)
+	local limit = self:QuestsLimit()
+	local last = limit and self:LastQuestAnchor(route)
+	return limit and (not last or last < route.stops[k]) or false
+end
+
+-- A Quests Only run with nothing left to do
+function DN:QuestsDone()
+	return self:QuestsLimit() and self:LastQuestAnchor(self:ActiveRoute()) == nil
+end
+
+-- How many quests have a stop left on `route`
+local function QuestsLeft(self, route)
+	local stops, n = self.questStops or NONE, 0
+	for i, q in ipairs(stops) do
+		local first = OpenOn(self, q, route)
+		for j = 1, i - 1 do
+			first = first and not (stops[j].qid == q.qid and OpenOn(self, stops[j], route))
+		end
+		n = n + (first and 1 or 0)
+	end
+	return n
+end
+
+-- The first open quest stop on `route` from anchor `from` on, other than `except`
+local function QuestFrom(self, route, from, except)
+	for _, q in ipairs(self.questStops or NONE) do
+		if q ~= except and q.anchor >= from and OpenOn(self, q, route) then return q end
+	end
+	return nil
 end
 
 -- Skipping a quest stop (map ring, menu) sends the arrow on; a second skip brings it back. Forgotten on a new run.
@@ -284,12 +366,22 @@ function DN:BossesDown()
 	return done
 end
 
+-- The card's and the tracker menu's choice between the two, while a run is on with quest stops possible
+function DN:ModeItems(items)
+	if self.inst and self.run and self.opt.questStops and self:QuestGPS() then
+		local quests = self:QuestsOnly()
+		items[#items + 1] = { text = "Quests Only", disabled = quests, action = function() DN:SetRunMode("quests") end }
+		items[#items + 1] = { text = "Full Clear", disabled = not quests, action = function() DN:SetRunMode("full") end }
+	end
+end
+
 local function CardMenu()
 	local inst, target = DN.inst, DN.wp.boss
 	local items = {}
 	if target and target.quest then
 		items[#items + 1] = { text = "Skip This Quest Stop", action = function() DN:SkipQuest(target) end }
 	end
+	DN:ModeItems(items)
 	if inst and #inst.routes > 1 then
 		for i, r in ipairs(inst.routes) do
 			items[#items + 1] = { text = "Route: " .. (r.name or ("Route " .. i)), disabled = DN.routeIndex == i,
@@ -321,19 +413,38 @@ function DN:QuestCard()
 	local inst, run, w = self.inst, self.run, self.wp
 	local card
 	if inst and run and self:InQuestTracker() then
-		local boss = self:NextBoss()
-		local target = w.boss or self:NextTarget() or boss
+		local boss, k = self:NextBoss()
+		local route, limit = self:ActiveRoute(), self:QuestsLimit()
+		local finished = self:QuestsDone()
+		local target = not finished and (w.boss or self:NextTarget() or (not limit and boss)) or nil
 		local total, done, after = Progress(self, boss)
 		local later = {}
-		if target and target.quest and boss then later[1] = boss.name end
-		for i = 1, 2 - #later do later[#later + 1] = after[i] end
+		local progress
+		if limit and route then
+			-- Quests Only: the quests left, and what comes next of the boss on the way and the next quest stop
+			local n = QuestsLeft(self, route)
+			progress = n == 1 and "1 Quest Left" or (n .. " Quests Left")
+			local last = self:LastQuestAnchor(route)
+			local bossAt = target and target.quest and boss and k and last and route.stops[k] <= last and route.stops[k]
+			local nextStop = target and QuestFrom(self, route, target.quest and target.anchor or 1, target)
+			local bossNext = bossAt and boss or nil
+			local first, second = nextStop, bossNext
+			if not nextStop or (bossAt and bossAt < nextStop.anchor) then first, second = bossNext, nextStop end
+			later[#later + 1] = first and first.name or nil
+			later[#later + 1] = first and second and second.name or nil
+			later[#later + 1] = not first and target and target.quest and "Leave" or nil
+		else
+			if target and target.quest and boss then later[1] = boss.name end
+			for i = 1, 2 - #later do later[#later + 1] = after[i] end
+			progress = boss and ("Boss %d of %d"):format(done + 1, total) or "All Bosses Down"
+		end
 		-- a quest stop names who or what is there in place of the instance, which the tracker's heading shows
 		local at = target and target.quest and target.where
-		local progress = boss and ("Boss %d of %d"):format(done + 1, total) or "All Bosses Down"
 		card = {
-			title = target and target.name or inst.name,
-			right = w.x and self.remaining and ("%d yd"):format(self.remaining) or "",
-			where = at and (at .. "  ·  " .. progress) or (inst.name .. ", " .. progress),
+			title = finished and "Quests Done Here" or (target and target.name) or inst.name,
+			right = not finished and w.x and self.remaining and ("%d yd"):format(self.remaining) or "",
+			where = finished and ("%s  ·  %d of %d Bosses Down"):format(inst.name, done, total)
+				or at and (at .. "  ·  " .. progress) or (inst.name .. ", " .. progress),
 			later = #later > 0 and ("Then " .. table.concat(later, ", ")) or "",
 			menu = CardMenu,
 		}

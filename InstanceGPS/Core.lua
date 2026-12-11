@@ -40,6 +40,8 @@ local defaults = {
 	-- with QuestGPS loaded (QuestGPS.lua): its quest objectives here as stops on the route, and a card on its
 	-- tracker in place of the boss tracker
 	questStops = true, questTracker = true,
+	-- a run QuestGPS's route leads into, solo, ends at the last quest stop (Quests Only)
+	questsOnlyAuto = true,
 }
 DN.defaults = defaults
 
@@ -488,12 +490,15 @@ function DN:EnterInstance(inst)
 	run.left = nil
 	if lockId then run.lockId = lockId end
 	run.lastSeen = time()
+	-- Quests Only or Full Clear, decided once for the run (QuestGPS.lua)
+	run.mode = run.mode or self:AutoMode(inst)
 	self.run = run
 end
 
 function DN:ResetRun(silent)
 	if not self.inst then return end
 	self.run = self:NewRun(self.inst, not silent and "manual reset" or nil)
+	self.run.mode = self:AutoMode(self.inst)
 	self.navTarget = nil
 	self:Fire("RUN_CHANGED")
 end

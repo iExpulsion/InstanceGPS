@@ -132,6 +132,9 @@ O.PAGES = {
 			Check("Quest Objectives on the Route",
 				"With QuestGPS loaded, the arrow also leads to quest objectives and turn-ins on the way.",
 				"questStops", function() DN:UpdateQuestStops() Apply() end, QuestGPSLoaded),
+			Indent(Check("Quests Only When QuestGPS Leads In",
+				"When QuestGPS's route brings you in solo, the run ends at the last quest stop instead of every boss. Right-click the card or tracker to change a run.",
+				"questsOnlyAuto", nil, function() return QuestGPSLoaded() and DN.opt.questStops end)),
 		},
 	},
 	{

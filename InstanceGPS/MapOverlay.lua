@@ -87,10 +87,12 @@ local function DrawMap(self, inst, level, navOff, current, route, killed)
 	-- the path into pieces
 	local p = route.path
 	local OnFloor = DN.OnFloor
+	-- Quests Only: nothing past the last quest stop
+	local routeEnd = current and self:QuestsLimit() and (self:LastQuestAnchor(route) or 0) or #p / 3
 	nPiece, nActive = 0, 0
 	for i = 1, #p / 3 - 1 do
 		local a, b = (i - 1) * 3, i * 3
-		if not navOff and i >= legFrom and not route.teleAt[i] and (OnFloor(p[a + 3], level) or OnFloor(p[b + 3], level)) then
+		if not navOff and i >= legFrom and i < routeEnd and not route.teleAt[i] and (OnFloor(p[a + 3], level) or OnFloor(p[b + 3], level)) then
 			if nPiece == 0 then
 				piece[1], piece[2] = self:WorldToMap(inst, level, p[a + 1], p[a + 2])
 				nPiece = 2
@@ -126,7 +128,9 @@ local function DrawMap(self, inst, level, navOff, current, route, killed)
 		if b.x and OnFloor(b.f, level) and (not current or self:BossAvailable(b)) then
 			local x, y = toMap(b.x, b.y)
 			local killedAt, isNext = killed[b.id], b == nextBoss
-			local state = killedAt and "done" or isNext and "next" or numOf[bi] and "stop" or "other"
+			-- Quests Only: a boss after the last quest stop looks like one off the route
+			local needed = numOf[bi] and not (current and self:PastQuests(route, numOf[bi]))
+			local state = killedAt and "done" or isNext and needed and "next" or needed and "stop" or "other"
 			local ring = mapStops:Add(x, y, state, numOf[bi])
 			ring.boss, ring.order, ring.killedAt, ring.isNext, ring.quest = b, numOf[bi] or 0, killedAt, isNext, nil
 		end

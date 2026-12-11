@@ -252,7 +252,8 @@ function DN:RefreshTracker()
 	f:SetScale(self.opt.trackerScale or 1)
 	panel:SetAlpha(self.opt.trackerOpacity)
 	local label = DiffLabel(inst, run)
-	titleText:SetText(inst.name .. (label and (" |cffaaaaaa(" .. label .. ")|r") or ""))
+	titleText:SetText(inst.name .. (label and (" |cffaaaaaa(" .. label .. ")|r") or "")
+		.. (self:QuestsOnly() and "  |cffaaaaaaQuests Only|r" or ""))
 
 	local route = self:ActiveRoute() or { order = {}, stops = {} }
 	local y = -(inset - 1) - HEADER_H - HEADER_GAP
@@ -293,6 +294,9 @@ function DN:RefreshTracker()
 				done = done + 1
 				text = ("%s |cff888888%d. %s|r"):format(CHECK, k, b.name)
 				right = "|cff888888" .. DN.FormatTime(killedAt) .. "|r"
+			elseif self:PastQuests(route, k) then
+				-- Quests Only: after the last quest stop, not needed
+				text = ("|TInterface\\Buttons\\UI-CheckBox-Up:12:12:0:0|t |cff666666%d. %s|r"):format(k, b.name)
 			elseif b == next then
 				local col = self.navTarget == b and "|cff66ccff" or "|cffffd100"
 				text = ("%s %s%d. %s|r"):format(SKULL, col, k, b.name)
@@ -425,4 +429,6 @@ DN:On("LOGIN", function()
 	end
 end)
 DN:On("RUN_CHANGED", function() DN:RefreshTracker() end)
+-- Quests Only: which bosses are still needed follows the quest stops
+DN:On("QUESTS_CHANGED", function() if DN:QuestsOnly() then DN:RefreshTracker() end end)
 DN:On("INSTANCE_CHANGED", function() DN:RefreshTracker() end)

@@ -44,7 +44,9 @@ end
 
 local function IdleLines()
 	local b = DN:NextBoss()
-	if not b then
+	if DN.inst and DN:QuestsDone() then
+		SetLines("Quests Done Here", "")
+	elseif not b then
 		SetLines(DN.inst and "All Bosses Down" or "", "")
 	elseif not b.x then
 		SetLines(b.name, "No Known Position for This Fight")

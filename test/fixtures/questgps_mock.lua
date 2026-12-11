@@ -1,8 +1,9 @@
 -- A stand-in for QuestGPS.API, the table other addons use (QuestGPS docs/MODULES.md, "Other Addons"; QuestGPS's
 -- test/api.lua holds the contract this follows): tracker cards and their redraw, instance objectives
 -- ({ id, qid, index, title, text, kind, points, heights, note, item, where }), the change callback, the level hook,
--- and the instance guide with the stops it covers (QuestGPS.covers) and their redraw. Tests set
--- QuestGPS.objectives[mapId], fire QuestGPS.Fire(), and set QuestGPS.trackerInDungeon.
+-- and the instance guide with the stops it covers (QuestGPS.covers) and their redraw, and whether the route leads
+-- into an instance (QuestGPS.leadsInto = its map). Tests set QuestGPS.objectives[mapId], fire QuestGPS.Fire(), and
+-- set QuestGPS.trackerInDungeon.
 QuestGPS = {
 	objectives = {},
 	cards = {},
@@ -13,7 +14,8 @@ QuestGPS = {
 	trackerInDungeon = true,
 }
 QuestGPS.API = {
-	version = 2,
+	version = 3,
+	RouteLeadsInto = function(mapId) return QuestGPS.leadsInto == mapId end,
 	InstanceObjectives = function(mapId) return QuestGPS.objectives[mapId] or {} end,
 	OnInstanceObjectivesChanged = function(fn) table.insert(QuestGPS.changed, fn) end,
 	TrackerInDungeon = function() return QuestGPS.trackerInDungeon end,

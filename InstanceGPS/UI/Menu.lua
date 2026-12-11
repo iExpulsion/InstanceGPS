@@ -111,6 +111,7 @@ local function Entries()
 	end
 	if inst then
 		list[#list + 1] = { heading = inst.name }
+		DN:ModeItems(list)
 		list[#list + 1] = { text = "Navigation Here", checked = not DN:IsOff(inst.mapId), keepOpen = true,
 			action = function() DN:SetOff(inst.mapId, not DN:IsOff(inst.mapId)) end }
 		list[#list + 1] = { text = "Reset Progress for This Run", danger = true,

@@ -1044,7 +1044,8 @@ function DN:NextTarget()
 	local target = boss
 	if route then
 		local lo, hi = k > 1 and route.stops[k - 1] or 1, route.stops[k]
-		local onLeg
+		local limit = self:QuestsLimit()
+		local onLeg, behind
 		for _, q in ipairs(self.questStops or NO_STOPS) do
 			local open = q.onRoute == route and not self:QuestSkipped(q)
 			if open and q.kind == "pickup" and q.anchor < lo then
@@ -1054,13 +1055,24 @@ function DN:NextTarget()
 			if open and not onLeg and q.anchor >= lo and q.anchor <= hi then
 				onLeg = q
 			end
+			-- Quests Only: a stop on a leg already passed (its boss killed out of order) is still to do
+			if limit and open and not behind and q.anchor < lo then
+				behind = q
+			end
 		end
-		local step = self:CollectStep(boss, route, lo, hi)
-		if step and (not onLeg or step.anchor <= onLeg.anchor) then
+		-- Quests Only: a boss after the last quest stop isn't needed, and once its leg has no stop there's no target
+		local past = limit and (self:LastQuestAnchor(route) or 0) < hi
+		local step = not behind and not past and self:CollectStep(boss, route, lo, hi)
+		if behind then
+			behind.legStart = 1
+			target = behind
+		elseif step and (not onLeg or step.anchor <= onLeg.anchor) then
 			target = step
 		elseif onLeg then
 			onLeg.legStart = lo
 			target = onLeg
+		elseif past then
+			target = nil
 		end
 	end
 	return target
