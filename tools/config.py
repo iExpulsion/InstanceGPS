@@ -609,14 +609,18 @@ HINT_ITEMS = {
 # the player, or someone in the group, beside it.
 COLLECT = {
     # instance_old_hillsbrad.cpp: any 5 of 15 barrels (GO 182589) raise WORLD_STATE_OLD_HILLSBRAD_BARRELS_PLANTED,
-    # shown as "Incendiary Bombs Set = 3/5" (in game 2026-12-11). Only the six north-lodge barrels the route visits
-    # (spawns 21780, 21790, 21789, 21788, 21783, 21786); the other nine are south, off the way.
+    # shown as "Incendiary Bombs Set = 3/5" (in game 2026-12-11). All fifteen: the six in the north lodges the route
+    # visits (spawns 21780, 21790, 21789, 21788, 21783, 21786), then the nine in the south ones, so the arrow takes
+    # whichever is near (beside a south barrel it pointed 170 yd north, 2026-12-11).
     560: [{'boss': 'Lieutenant Drake', 'text': 'Incendiary Bombs Set', 'need': 5,
            'name': 'Barrel', 'hint': 'Use the incendiary bombs on a barrel. Any 5 do; Lieutenant Drake comes about '
                                      '18 sec after the fifth.',
            'item': 25853,
            'points': [(2151.7, 248.6, 53.9), (2168.7, 244.4, 53.7), (2176.0, 265.2, 53.6), (2199.2, 272.6, 54.0),
-                      (2213.6, 247.5, 53.6), (2226.6, 251.6, 53.8)]}],
+                      (2213.6, 247.5, 53.6), (2226.6, 251.6, 53.8),
+                      (2067.5, 106.1, 54.6), (2100.1, 43.5, 53.6), (2080.2, 64.7, 53.9), (2080.1, 73.7, 53.7),
+                      (2056.1, 112.4, 54.6), (2078.5, 130.0, 54.3), (2062.7, 77.2, 53.9), (2108.0, 54.9, 53.7),
+                      (2119.2, 42.5, 53.8)]}],
     # instance_culling_of_stratholme.cpp: each of the five Suspicious Grain Crates (GO 190094, spawns 67579-67583) hit
     # by the Arcane Disruptor (item 37888, spell 49590; npc_crate_helper) raises WORLD_STATE_..._CRATES_REVEALED,
     # "Plagued Crates Revealed = %3480w/5" (WorldStateUI.dbc 185). The line shows once Chromie is spoken to (state

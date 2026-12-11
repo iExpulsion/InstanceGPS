@@ -787,7 +787,8 @@ end
 -- line ("Incendiary Bombs Set = 3/5"). While that line shows a count under `need`, the leg's target is the nearest
 -- point not yet done, a stop like QuestGPS's: the route up to its anchor vertex, then straight out to it. Which points
 -- are done the line doesn't say: a count going up marks the open point nearest the player or a group member.
-local STEP_NEAR = 40     -- yards: an open point this near (on the player's level) goes first, whatever the route order
+local STEP_NEAR = 100    -- yards: the open point nearest the player within this (on their level) goes first, whatever
+                         -- the route order (Old Hillsbrad's lodges: the closest barrel, not the next on the route)
 local DONE_REACH = 20    -- yards: a count going up marks the open point this near someone in the group
 local NO_STOPS = {}
 

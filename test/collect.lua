@@ -82,10 +82,15 @@ setCount(2)
 print("group member's:", st.done[6] == true and st.count == 2)
 MOCK.party, MOCK.unitPos = nil, nil
 
--- two more by the player: one of the two open ones left nearby
-standAt(barrel(1)); setCount(3)
+-- beside a barrel in the south lodges, off the route: that one, not the next north one on the route
+standAt(barrel(9))
+local south = DN.wp.boss.point == 9
+setCount(3)
+print("south barrel:", south and st.done[9] == true)
+
+-- one more by the player: the closest open one next (barrel 1, 18 yd off)
 standAt(barrel(2)); setCount(4)
-print("last one:", DN.wp.boss.step == true and (DN.wp.boss.point == 4 or DN.wp.boss.point == 5))
+print("last one:", DN.wp.boss.step == true and DN.wp.boss.point == 1)
 
 -- the steady ticks while the step leads make no garbage
 local arrow = DN.arrow
