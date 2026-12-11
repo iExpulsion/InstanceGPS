@@ -594,6 +594,7 @@ HINT_ITEMS = {
     (309, "Gahz'ranka", 0): [19974],              # Mudskunk Lure, spell 24325 at Pagle's Point
     (578, 'Varos Cloudstrider', 0): [37860, 37815, 37859],   # Ruby, Emerald, Amber Essence: summon the drake
     **{(560, 'Lieutenant Drake', n): [25853] for n in range(2, 7)},   # Pack of Incendiary Bombs, spell 32744, barrels
+    (595, 'Meathook', 1): [37888],                # Arcane Disruptor, spell 49590 on the Suspicious Grain Crates
 }
 
 
@@ -613,6 +614,17 @@ COLLECT = {
            'item': 25853,
            'points': [(2151.7, 248.6, 53.9), (2168.7, 244.4, 53.7), (2176.0, 265.2, 53.6), (2199.2, 272.6, 54.0),
                       (2213.6, 247.5, 53.6), (2226.6, 251.6, 53.8)]}],
+    # instance_culling_of_stratholme.cpp: each of the five Suspicious Grain Crates (GO 190094, spawns 67579-67583) hit
+    # by the Arcane Disruptor (item 37888, spell 49590; npc_crate_helper) raises WORLD_STATE_..._CRATES_REVEALED,
+    # "Plagued Crates Revealed = %3480w/5" (WorldStateUI.dbc 185). The line shows once Chromie is spoken to (state
+    # 3479), hides 20 s after the fifth, and is sent hidden on entering: after a relog mid-crates the route leads.
+    595: [{'boss': 'Meathook', 'text': 'Plagued Crates Revealed', 'need': 5,
+           'name': 'Suspicious Grain Crate',
+           'hint': 'Use the Arcane Disruptor next to a Suspicious Grain Crate. All 5 are needed; Chromie then appears '
+                   'at the city gate.',
+           'item': 37888,
+           'points': [(1579.42, 621.446, 99.7329), (1570.92, 669.933, 102.309), (1629.68, 731.367, 112.847),
+                      (1628.98, 812.142, 120.689), (1674.39, 872.307, 120.394)]}],
 }
 
 
