@@ -1285,9 +1285,9 @@ def write_lua(out, path, head=None, open_line='ns.Instances = {', close_line='}'
                 f1(s['pos'][0]), f1(s['pos'][1]), s['floor'], lua_str(s['text'])) for s in I['patrols']))
         if I.get('collect'):
             L.append('  collect={%s},' % ', '.join(
-                '{boss=%d, text=%s, need=%d, name=%s, hint=%s, last=%s, item=%d, own={%s}, pts={%s}}' % (
+                '{boss=%d, text=%s, need=%d, name=%s, hint=%s, item=%d, own={%s}, pts={%s}}' % (
                     c['boss'], lua_str(c['text']), c['need'], lua_str(c['name']), lua_str(c['hint']),
-                    lua_str(c['last']), c['item'], ', '.join(lua_str(t) for t in c['own']),
+                    c['item'], ', '.join(lua_str(t) for t in c['own']),
                     ','.join('%s,%s,%d' % (f1(q[0]), f1(q[1]), q[2]) for q in c['points']))
                 for c in I['collect']))
         if I.get('levelPts'):

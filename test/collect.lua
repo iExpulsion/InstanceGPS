@@ -30,26 +30,49 @@ MOCK.Fire("PLAYER_ENTERING_WORLD"); MOCK.Tick(0.2)
 -- no count line (before the event, or a client that doesn't show it): the route leads to Drake as before
 print("no line, the route:", DN.wp.boss == drake)
 
+-- a hint shows once its spot is within 50 yd walked along the route (Erozion's): at 40 yd before it, not at 80
+local route = inst.routes[1]
+local erozion
+for k, t in pairs(route.hints) do
+	if t:find("Erozion", 1, true) and (not erozion or k < erozion) then erozion = k end
+end
+local function before(k, yards)
+	local i = k
+	while i > 1 do
+		local a, b = (i - 2) * 3, (i - 1) * 3
+		local len = math.sqrt((p[b + 1] - p[a + 1]) ^ 2 + (p[b + 2] - p[a + 2]) ^ 2)
+		if len >= yards then
+			local t = yards / len
+			return p[b + 1] + (p[a + 1] - p[b + 1]) * t, p[b + 2] + (p[a + 2] - p[b + 2]) * t
+		end
+		yards, i = yards - len, i - 1
+	end
+	return p[1], p[2]
+end
+standAt(before(erozion, 80))
+local far = DN.wp.portal
+standAt(before(erozion, 40))
+print("hint ahead:", far ~= route.hints[erozion] and DN.wp.portal == route.hints[erozion])
+
 -- the line at 0/5 from the start: the first barrel along the route, reached by following the route past Erozion
 setCount(0)
 local step = DN.wp.boss
-print("step at the start:", step.step == true and step.name == "Barrel 1 of 5" and step.anchor > 10
+print("step at the start:", step.step == true and step.name == "Barrel" and step.anchor > 10
 	and DN.leg ~= nil and DN.leg.to == step.anchor)
 
--- the step's own lines stand in for the route's "Barrel n of 5" hints at the barrels
+-- the step's own line stands in for the route's barrel hints (one text at all five)
 local own = 0
 for _ in pairs(step.ownSet) do own = own + 1 end
-print("own hints:", own == 5 and step.note == c.hint)
+print("own hints:", own == 1 and step.note == c.hint and step.ownSet[c.hint] == true)
 
 -- standing by the third barrel: it's the one to plant, whatever the route order
 standAt(barrel(3))
 print("nearest barrel:", DN.wp.boss.point == 3)
 
--- planted: it's marked, the count says "Barrel 2 of 5", the arrow moves to another open barrel close by
+-- planted: it's marked, the arrow moves to another open barrel close by
 setCount(1)
 local st = DN.run.collect[1]
-print("marked:", st.done[3] == true and st.count == 1 and DN.wp.boss.name == "Barrel 2 of 5"
-	and DN.wp.boss.point ~= 3)
+print("marked:", st.done[3] == true and st.count == 1 and DN.wp.boss.step == true and DN.wp.boss.point ~= 3)
 
 -- a group member plants the sixth barrel while the player stands away from every barrel: theirs is marked
 standAt(2133, 216)
@@ -59,11 +82,10 @@ setCount(2)
 print("group member's:", st.done[6] == true and st.count == 2)
 MOCK.party, MOCK.unitPos = nil, nil
 
--- two more by the player: the last one's hint says Drake comes
+-- two more by the player: one of the two open ones left nearby
 standAt(barrel(1)); setCount(3)
 standAt(barrel(2)); setCount(4)
-print("last one:", DN.wp.boss.name == "Barrel 5 of 5" and DN.wp.boss.note == c.last
-	and (DN.wp.boss.point == 4 or DN.wp.boss.point == 5))
+print("last one:", DN.wp.boss.step == true and (DN.wp.boss.point == 4 or DN.wp.boss.point == 5))
 
 -- the steady ticks while the step leads make no garbage
 local arrow = DN.arrow
@@ -78,9 +100,9 @@ MOCK.lean = true
 collectgarbage("collect")
 collectgarbage("stop")
 frames(10)
-local before = collectgarbage("count")
+local kb = collectgarbage("count")
 frames(300)
-local made = collectgarbage("count") - before
+local made = collectgarbage("count") - kb
 collectgarbage("restart")
 print("step ticks garbage-free:", made < 1, ("%.1f KB"):format(made))
 
@@ -92,6 +114,12 @@ print("on to Drake:", DN.wp.boss == drake)
 MOCK.worldStates = {}
 MOCK.Fire("UPDATE_WORLD_STATES"); MOCK.Tick(0.2)
 print("line gone:", DN.wp.boss == drake and st.count == 5)
+
+-- done: standing at a barrel the route visits, its hint is left out (nothing more to plant)
+standAt(barrel(1))
+arrow.scripts.OnUpdate(arrow, 0.05)
+local hintText = MOCK.fonts[arrow][3].text or ""
+print("barrel hint gone:", DN.wp.portal == c.hint and not hintText:find("incendiary", 1, true))
 
 -- a count going down (the instance reset): the marks start over
 setCount(0)

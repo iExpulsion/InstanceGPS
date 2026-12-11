@@ -695,6 +695,28 @@ local function NearHint(route, px, py, first, last)
 	end
 end
 
+local HINT_AHEAD = 50     -- yards walked along the route: a hint shows this far before its spot
+
+-- The first hint on the route from vertex wp (the one we're heading to, (px, py) away) up to `target`, within
+-- HINT_AHEAD walking; a teleport ends the look. Shown as text only: the arrow still aims down the path.
+local function HintAhead(route, px, py, wp, target)
+	local h, p, tele = route.hints, route.path, route.teleAt
+	if h then
+		local o = (wp - 1) * 3
+		local dx, dy = p[o + 1] - px, p[o + 2] - py
+		local walked = sqrt(dx * dx + dy * dy)
+		local k = wp
+		while k <= target and walked <= HINT_AHEAD do
+			if h[k] then return h[k] end
+			if k == target or tele[k] then return nil end
+			local a, b = (k - 1) * 3, k * 3
+			local ex, ey = p[b + 1] - p[a + 1], p[b + 2] - p[a + 2]
+			walked = walked + sqrt(ex * ex + ey * ey)
+			k = k + 1
+		end
+	end
+end
+
 local PATROL_NEAR = 25    -- yards: a patrol warning shows this close to where the route crosses it
 
 -- The patrols whose path crosses the route near the player, if any (inst.patrols, from the build)
@@ -811,20 +833,19 @@ local function MarkDone(self, c, done)
 	if k then done[k] = true end
 end
 
--- The step's lines for its count: "Barrel 4 of 5" and what to do, the last one's own
-local function StepLines(c, count)
-	local step = c.step
-	step.name = c.name:format(min(count + 1, c.need), c.need)
-	step.note = count + 1 >= c.need and c.last or c.hint
-end
+-- The route's own hints at the sets' points (text -> set): once a set is complete they're left out (Arrow.lua)
+DN.collectOwn = {}
 
 -- Reads each set's count (world states changed, or a new instance or run); a count going down is a reset
 function DN:ReadCollect()
 	local inst, run = self.inst, self.run
 	for i, c in ipairs(inst and run and inst.collect or NO_STOPS) do
 		if not c.step then
-			c.step = { step = true, set = c, item = c.item, ownSet = {} }
-			for _, t in ipairs(c.own) do c.step.ownSet[t] = true end
+			c.step = { step = true, set = c, item = c.item, name = c.name, note = c.hint, ownSet = {} }
+			for _, t in ipairs(c.own) do
+				c.step.ownSet[t] = true
+				self.collectOwn[t] = c
+			end
 		end
 		run.collect = run.collect or {}
 		local st = run.collect[i]
@@ -840,8 +861,7 @@ function DN:ReadCollect()
 			MarkDone(self, c, st.done)
 			st.count = st.count + 1
 		end
-		c.live, c.done = n, st.done
-		StepLines(c, st.count)
+		c.live, c.done, c.complete = n, st.done, st.count >= c.need
 	end
 end
 
@@ -1143,6 +1163,10 @@ function DN:NextWaypoint()
 	-- on an ordinary stretch, aim down the path rather than at the next corner
 	if not portal and seg < target and wp < target then
 		x, y = Ahead(route, seg, px, py, target, LOOKAHEAD)
+		portal = HintAhead(route, px, py, wp, target)
+		self.hintEarly = portal ~= nil
+	else
+		self.hintEarly = false
 	end
 	return x, y, f, dist, boss, wp == target, portal
 end

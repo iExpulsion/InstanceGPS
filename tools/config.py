@@ -598,8 +598,8 @@ HINT_ITEMS = {
 
 
 # Things to do N of before a boss, counted by the server in a world state line at the top of the screen:
-# {map: [{boss, text (the line's start; its "n/m" is read), need, name and hint (the arrow's lines, name formatted
-# with the step's number and need), last (the hint for the last one), item (shown on the arrow's button), points}]}.
+# {map: [{boss, text (the line's start; its "n/m" is read), need, name and hint (the arrow's lines), item (shown on the
+# arrow's button), points}]}. The line itself shows the count, so the arrow doesn't number the steps.
 # While the count is under `need` the arrow leads to the nearest point not yet done, past the route's own via
 # points there (their hints are the route's fallback without the line). A point is done when the count goes up with
 # the player, or someone in the group, beside it.
@@ -608,8 +608,8 @@ COLLECT = {
     # shown as "Incendiary Bombs Set = 3/5" (in game 2026-12-11). Only the six north-lodge barrels the route visits
     # (spawns 21780, 21790, 21789, 21788, 21783, 21786); the other nine are south, off the way.
     560: [{'boss': 'Lieutenant Drake', 'text': 'Incendiary Bombs Set', 'need': 5,
-           'name': 'Barrel %d of %d', 'hint': 'Use the incendiary bombs on it.',
-           'last': 'Use the incendiary bombs on it. Lieutenant Drake comes about 18 sec later, at the top of the keep.',
+           'name': 'Barrel', 'hint': 'Use the incendiary bombs on a barrel. Any 5 do; Lieutenant Drake comes about '
+                                     '18 sec after the fifth.',
            'item': 25853,
            'points': [(2151.7, 248.6, 53.9), (2168.7, 244.4, 53.7), (2176.0, 265.2, 53.6), (2199.2, 272.6, 54.0),
                       (2213.6, 247.5, 53.6), (2226.6, 251.6, 53.8)]}],

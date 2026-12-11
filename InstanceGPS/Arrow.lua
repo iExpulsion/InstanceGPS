@@ -57,17 +57,24 @@ end
 local function HintLine(w)
 	local f, dist, portal = w.f, w.dist, w.portal
 	local step = w.boss and w.boss.step and w.boss
+	local set = portal and DN.collectOwn[portal]
+	if set and set.complete then
+		-- a collect set's points on the route once the set is done (all barrels planted): nothing left to do there
+		portal = nil
+	end
+	local wrongLevel = f and DN.inst and DN.pfloor and not DN.OnFloor(f, DN.pfloor)
+		and (DN.FirstFloor(DN.OwnLevels(DN.inst, f)) or 0) ~= 0
 	if step and (not portal or step.ownSet[portal]) then
 		-- a collect step's own line, over the route's fallback hints at its points
 		return step.note
-	elseif type(portal) == "string" then
+	elseif type(portal) == "string" and not (DN.hintEarly and wrongLevel) then
+		-- a hint still ahead (Nav's HintAhead) gives way to the level line, not to patrols
 		return portal
-	elseif portal and dist < 12 then
+	elseif portal == true and dist < 12 then
 		return "Use the Teleporter Here"
-	elseif portal then
+	elseif portal == true then
 		return "Teleporter in %d yd", floor(dist)
-	elseif f and DN.inst and DN.pfloor and not DN.OnFloor(f, DN.pfloor)
-		and (DN.FirstFloor(DN.OwnLevels(DN.inst, f)) or 0) ~= 0 then
+	elseif wrongLevel then
 		return "Level %d", DN.FirstFloor(DN.OwnLevels(DN.inst, f))
 	elseif w.boss and w.boss.note then
 		-- a quest stop's item to use (QuestGPS.lua), which says more than a patrol nearby
