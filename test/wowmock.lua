@@ -119,6 +119,9 @@ function GetPlayerMapPosition(unit)
 	if u then return u[1], u[2] end
 	return mock.mx or 0, mock.my or 0
 end
+-- the spell an item casts on use: mock.itemSpells[itemId] = name
+mock.itemSpells = {}
+function GetItemSpell(id) return mock.itemSpells[id] end
 -- the world state lines at the top of the screen: mock.worldStates = { text, ... } (all shown)
 function GetNumWorldStateUI() return mock.worldStates and #mock.worldStates or 0 end
 function GetWorldStateUIInfo(i) return 0, 1, mock.worldStates[i] end

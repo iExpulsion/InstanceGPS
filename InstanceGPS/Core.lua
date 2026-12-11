@@ -941,6 +941,7 @@ events.PLAYER_LOGOUT = events.PLAYER_LEAVING_WORLD
 
 -- a gated boss's state (DN:GateState): checked on the next tick, once however many events come
 function events:UPDATE_WORLD_STATES() DN:ReadCollect() end
+function events:UNIT_SPELLCAST_SUCCEEDED(unit, spell) if DN.inst and DN.inst.collect then DN:CollectCast(unit, spell) end end
 function events:BAG_UPDATE() DN.gateDirty = true end
 events.PARTY_MEMBERS_CHANGED = events.BAG_UPDATE
 events.RAID_ROSTER_UPDATE = events.BAG_UPDATE

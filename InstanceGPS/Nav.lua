@@ -816,19 +816,43 @@ local function OpenNear(c, done, x, y)
 	return best
 end
 
--- Marks the point a plant was made at: the player's, else a group member's
+local CAST_FRESH = 10    -- seconds: a use of the set's item this recent says where the count's rise happened
+
+-- The world position of a group member (a party or raid unit), nil when the map doesn't show them
+local function UnitWorld(self, unit)
+	local mx, my = GetPlayerMapPosition(unit)
+	if mx and (mx ~= 0 or my ~= 0) then return self:MapToWorld(self.inst, self.pfloor, mx, my) end
+end
+
+-- Someone in the group cast a spell (UNIT_SPELLCAST_SUCCEEDED): the use of a set's item is kept with where it was
+-- used. The count rises a moment later, when the player may have walked on toward the next point (Old Hillsbrad:
+-- the barrel beside them was marked and the one bombed left open, 2026-12-11).
+function DN:CollectCast(unit, spell)
+	for _, c in ipairs(self.inst and self.inst.collect or NO_STOPS) do
+		if c.item and spell == GetItemSpell(c.item) then
+			local x, y
+			if unit == "player" then
+				x, y = self.px, self.py
+			elseif unit:find("^party") or unit:find("^raid") then
+				x, y = UnitWorld(self, unit)
+			end
+			if x then c.castX, c.castY, c.castAt = x, y, GetTime() end
+		end
+	end
+end
+
+-- Marks the point a plant was made at: where the set's item was just used, else the player's, else a group member's
 local function MarkDone(self, c, done)
-	local k = self.px and OpenNear(c, done, self.px, self.py)
+	local fresh = c.castAt and GetTime() - c.castAt <= CAST_FRESH
+	c.castAt = nil
+	local k = fresh and OpenNear(c, done, c.castX, c.castY) or self.px and OpenNear(c, done, self.px, self.py)
 	local raid = GetNumRaidMembers()
 	local n = raid > 0 and raid or GetNumPartyMembers()
 	local prefix = raid > 0 and "raid" or "party"
 	local i = 1
 	while not k and i <= n do
-		local mx, my = GetPlayerMapPosition(prefix .. i)
-		if mx and (mx ~= 0 or my ~= 0) then
-			local x, y = self:MapToWorld(self.inst, self.pfloor, mx, my)
-			k = x and OpenNear(c, done, x, y)
-		end
+		local x, y = UnitWorld(self, prefix .. i)
+		k = x and OpenNear(c, done, x, y)
 		i = i + 1
 	end
 	if k then done[k] = true end

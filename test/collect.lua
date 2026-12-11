@@ -88,9 +88,17 @@ local south = DN.wp.boss.point == 9
 setCount(3)
 print("south barrel:", south and st.done[9] == true)
 
--- one more by the player: the closest open one next (barrel 1, 18 yd off)
-standAt(barrel(2)); setCount(4)
-print("last one:", DN.wp.boss.step == true and DN.wp.boss.point == 1)
+-- bombs used at barrel 2, then a step on to barrel 1 (18 yd off) before the count rises: barrel 2 is marked, where
+-- the bombs were used, not barrel 1 where the player stands
+MOCK.itemSpells[25853] = "Plant Incendiary Bombs"
+standAt(barrel(2))
+MOCK.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Plant Incendiary Bombs", "")
+standAt(barrel(1))
+setCount(4)
+print("marked where used:", st.done[2] == true and not st.done[1])
+
+-- standing at barrel 1, still open: it's the one ("Here")
+print("last one:", DN.wp.boss.step == true and DN.wp.boss.point == 1 and DN.wp.atBoss == true)
 
 -- the steady ticks while the step leads make no garbage
 local arrow = DN.arrow
