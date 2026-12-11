@@ -189,6 +189,8 @@ function DN:UpdateQuestStops()
 				x = x, y = y, f = levels, anchor = anchor, onRoute = route,
 				-- what QuestGPS says to use there ("Use Filled Cerulean Vial on a Vylestem Vine"), and the item
 				note = e.note, item = e.item,
+				-- who or what is there ("Monument of Franclorn Forgewright"), for the card (QuestGPS API 2)
+				where = e.where,
 			}
 		end
 	end
@@ -214,17 +216,36 @@ function DN:Guiding()
 	return self.inst ~= nil and self.arrow ~= nil and self.arrow:IsShown() and true or false
 end
 
+-- Whether the card leads to QuestGPS's objective `id` itself: a stop on the route, not skipped, while the card shows
+-- on QuestGPS's tracker. QuestGPS's route card leaves those out rather than say them twice.
+function DN:CoversQuestStop(id)
+	local covered = false
+	if self:InQuestTracker() and self.inst ~= nil then
+		for _, s in ipairs(self.questStops or NONE) do
+			covered = covered or (s.key == id and not self:QuestSkipped(s))
+		end
+	end
+	return covered
+end
+
+-- QuestGPS draws its route card again when what the card covers changes (API 2 and later)
+local function StopsChanged()
+	local q = DN:QuestGPS()
+	if q and q.InstanceStopsChanged then q.InstanceStopsChanged() end
+end
+
 DN:On("LOADED", function()
 	local q = DN:QuestGPS()
 	if q then
 		-- the log, the focus (a quest not taken yet can start in here) or where to go changing
 		q.OnInstanceObjectivesChanged(Changed)
 		q.AddLevelHook(function(mapId, x, y, z, level) return DN:LevelOf(mapId, x, y, z, level) end)
-		q.SetInstanceGuide(function() return DN:Guiding() end)
+		q.SetInstanceGuide(function() return DN:Guiding() end, function(id) return DN:CoversQuestStop(id) end)
 	end
 end)
 DN:On("QUESTS_CHANGED", function()
 	if WorldMapFrame:IsShown() then DN:RefreshMap() end
+	StopsChanged()
 end)
 
 -------------------------------------------------------------------------------- QuestGPS's tracker
@@ -306,11 +327,13 @@ function DN:QuestCard()
 		local later = {}
 		if target and target.quest and boss then later[1] = boss.name end
 		for i = 1, 2 - #later do later[#later + 1] = after[i] end
+		-- a quest stop names who or what is there in place of the instance, which the tracker's heading shows
+		local at = target and target.quest and target.where
+		local progress = boss and ("Boss %d of %d"):format(done + 1, total) or "All Bosses Down"
 		card = {
 			title = target and target.name or inst.name,
 			right = w.x and self.remaining and ("%d yd"):format(self.remaining) or "",
-			where = boss and ("%s, Boss %d of %d"):format(inst.name, done + 1, total) or
-				("%s, All Bosses Down"):format(inst.name),
+			where = at and (at .. "  ·  " .. progress) or (inst.name .. ", " .. progress),
 			later = #later > 0 and ("Then " .. table.concat(later, ", ")) or "",
 			menu = CardMenu,
 		}
@@ -330,6 +353,7 @@ function DN:RefreshQuestCard(force)
 		local yards = on and self.remaining and math.floor(self.remaining) or nil
 		local done = on and self:BossesDown() or nil
 		if force or on ~= shownOn or target ~= shownTarget or yards ~= shownYards or done ~= shownDone then
+			if on ~= shownOn then StopsChanged() end
 			shownOn, shownTarget, shownYards, shownDone = on, target, yards, done
 			q.RefreshCards()
 		end

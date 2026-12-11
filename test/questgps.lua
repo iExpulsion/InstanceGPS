@@ -26,7 +26,7 @@ QuestGPS.objectives[MAP] = {
 	{ id = "214:1", qid = 214, index = 1, title = "Red Silk Bandanas", text = "Red Silk Bandana: 0/10", kind = "objective",
 		points = { mx + 500, my + 500, mx + 8, my + 6 }, heights = { 0, 0 } },
 	{ id = "166:0", qid = 166, index = 0, title = "The Defias Brotherhood", text = "Turn In The Defias Brotherhood",
-		kind = "turnin", points = { sx + 5, sy }, heights = { 0 } },
+		kind = "turnin", points = { sx + 5, sy }, heights = { 0 }, where = "Gryan Stoutmantle" },
 	{ id = "373:1", qid = 373, index = 1, title = "The Unsent Letter", text = "Letter: 0/1", kind = "objective",
 		points = { sx + 900, sy + 900 }, heights = { 0 } },
 }
@@ -50,13 +50,23 @@ print("quest stops:", #stops == 2 and stops[1].kind == "turnin" and stops[2].nam
 print("turn-in first:", DN.wp.boss == stops[1] and card.title == "Turn In The Defias Brotherhood"
 	and InstanceGPSArrow.title.text == "Turn In The Defias Brotherhood")
 
+-- the card names who's there in place of the instance, with the run's progress after it
+print("card where:", card.where:find("^Gryan Stoutmantle  ·  Boss 1 of %d+$") ~= nil)
+
+-- QuestGPS's route card leaves the stops on the route to the card: the turn-in and the bandanas, not the far letter
+local covered = QuestGPS.covers ~= nil and QuestGPS.covers("166:0") and QuestGPS.covers("214:1")
+	and not QuestGPS.covers("373:1")
+
 -- skipping it moves the arrow on to the first boss; the card's menu offers the skip while it's the target
+local changedBefore = QuestGPS.stopsChanged
 local skip
 for _, item in ipairs(card.menu()) do if item.text == "Skip This Quest Stop" then skip = item end end
 skip.action()
 MOCK.Tick(0.2)
 local first = DN:NextBoss()
 print("skipped:", DN.wp.boss == first and DN:QuestSkipped(stops[1]))
+-- ...and a skipped stop goes back to QuestGPS's route card, which is told to redraw
+print("covers:", covered and not QuestGPS.covers("166:0") and QuestGPS.stopsChanged > changedBefore)
 
 -- with the first boss down, the objective on the way to the second comes next, with a gold ring on the map
 DN:MarkKilled(first)
