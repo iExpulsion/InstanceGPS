@@ -773,6 +773,16 @@ end
 DN.PatrolLead = PatrolLead
 
 -- Whether the route has a hint or a teleport between vertices a and b (either order)
+-- Who's escorted along vertex v of the route (route.escort: first, last, name, ...), nil off the escort's path
+local function EscortAt(route, v)
+	local e = route.escort
+	if e then
+		for i = 1, #e, 3 do
+			if v >= e[i] and v <= e[i + 1] then return e[i + 2] end
+		end
+	end
+end
+
 local function StepsBetween(route, a, b)
 	local hints, tele = route.hints, route.teleAt
 	for i = min(a, b), max(a, b) do
@@ -1065,7 +1075,7 @@ function DN:NextWaypoint()
 	local inst, px, py = self.inst, self.px, self.py
 	if not inst or not px then return nil end
 	local boss = self:NextTarget()
-	self.remaining, self.leg, self.navWp, self.wayBackOn = nil, nil, nil, false
+	self.remaining, self.leg, self.navWp, self.wayBackOn, self.escorting = nil, nil, nil, false, nil
 	if not boss or not boss.x then return nil end
 	-- prefer the active route; a boss outside it (another wing) uses its own route. A quest stop is reached by
 	-- following the route to its anchor and then straight out to it (nothing to follow when the anchor is the
@@ -1251,6 +1261,8 @@ function DN:NextWaypoint()
 	self.remaining = remain
 	-- for the path views: the route vertex we're heading to, and which way the route runs
 	self.navWp, self.navStep = wp, seg < target and 1 or -1
+	-- following an escort's own path (Thrall's): the arrow says so (Arrow.lua)
+	self.escorting = seg < target and EscortAt(route, wp) or nil
 	if portal then
 		-- the teleport starts at the waypoint we're heading to; some have their own hint
 		portal = route.teleText and route.teleText[wp] or true

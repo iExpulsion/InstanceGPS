@@ -28,6 +28,8 @@ CHECKS = [
       "marked:\ttrue", "group member's:\ttrue", "south barrel:\ttrue", "empty spot skipped:\ttrue", "marked when used:\ttrue", "rise confirms it:\ttrue", "last one:\ttrue",
       "points until close:\ttrue", "unconfirmed undone:\ttrue", "step ticks garbage-free:\ttrue",
       "on to Drake:\ttrue", "line gone:\ttrue", "barrel hint gone:\ttrue", "reset:\ttrue", "collect test done"]),
+    ("escort line", "escort.lua", {},
+     ["tagged:\ttrue", "off the escort:\ttrue", "escorting:\ttrue", "escort test done"]),
     ("collect crates", "collect_cos.lua", {},
      ["meathook first:\ttrue", "crate step:\ttrue", "nearest crate:\ttrue", "revealed:\ttrue", "on to Meathook:\ttrue",
       "collect cos test done"]),

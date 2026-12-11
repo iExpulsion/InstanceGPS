@@ -850,8 +850,9 @@ def build(D, fixups, only=None):
                 entry, first, last = spec if isinstance(spec, tuple) else (spec, None, None)
                 rows = paths_by_map[mapid].get(('wp', entry)) or paths_by_map[mapid].get(('sw', entry))
                 if rows:
-                    escorts[bname] = [p for i, p in sorted(rows) if (first is None or i >= first)
-                                      and (last is None or i <= last)]
+                    # the path, and who's escorted (the arrow's "Escorting Thrall" along it)
+                    escorts[bname] = ([p for i, p in sorted(rows) if (first is None or i >= first)
+                                       and (last is None or i <= last)], ct[entry][6] if entry in ct else None)
                 else:
                     report.append('ESCORT-MISSING %d %s %d' % (mapid, bname, entry))
             def nav(drops, rep):
@@ -1035,7 +1036,7 @@ def build(D, fixups, only=None):
                                    'shortcut': R.get('shortcut'), 'gate': R.get('gate'),
                                    'diffs': R.get('diffs'), 'order': R['order'],
                                    'stops': R['stops'], 'tele': R['tele'], 'teleText': R.get('teleText') or {},
-                                   'hints': R.get('hints') or {},
+                                   'hints': R.get('hints') or {}, 'escort': R.get('escort') or [],
                                    'at': {i: (p[0], p[1], p[2], floor_of(p)) for i, p in (R.get('at') or {}).items()},
                                    'path': [(p[0], p[1], floor_of(p)) for p in R['poly']],
                                    'length': R['length']})
@@ -1320,6 +1321,9 @@ def write_lua(out, path, head=None, open_line='ns.Instances = {', close_line='}'
                 L.append('    teleText={%s},' % ', '.join('[%d]=%s' % (i, lua_str(t)) for i, t in sorted(R['teleText'].items())))
             if R.get('hints'):
                 L.append('    hints={%s},' % ', '.join('[%d]=%s' % (i, lua_str(t)) for i, t in sorted(R['hints'].items())))
+            if R.get('escort'):
+                # vertices first..last follow an escorted NPC's own path: {first, last, name, ...}
+                L.append('    escort={%s},' % ', '.join('%d,%d,%s' % (a, b, lua_str(n)) for a, b, n in R['escort']))
             if R.get('at'):
                 L.append('    at={%s},' % ', '.join('[%d]={%s,%s,%s,%d}' % (i, f1(p[0]), f1(p[1]), f1(p[2]), p[3])
                                                     for i, p in sorted(R['at'].items())))

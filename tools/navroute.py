@@ -364,6 +364,7 @@ def nav_routes(M, mapid, m, routes_in, blist, go_by_map, got, report, order_boss
         R0.route_drops = 0
         tele_text = {}
         hints = {}
+        escorting = []   # [first, last, name]: stretches along an escorted NPC's own path
         cur, cur_pt = spoly, spt
         killed = set()
         nonlocal_total = [0.0]   # escort lengths, added to the route length at the end
@@ -387,7 +388,7 @@ def nav_routes(M, mapid, m, routes_in, blist, go_by_map, got, report, order_boss
             runs = []
             for piece in pieces:
                 pts, tele_before, hint_after = piece[:3]
-                fixed = len(piece) > 3 and piece[3]   # an escort's own path: keep it exactly
+                fixed = len(piece) > 3 and piece[3]   # an escort's own path: keep it exactly (its NPC's name)
                 # a piece that starts where the last one ended (a via point) continues it; one that
                 # starts elsewhere follows a straight hop the navmesh has no walk for (a door it
                 # thinks is shut, a drop): the hop stays as it is, only the walking is centred
@@ -418,6 +419,12 @@ def nav_routes(M, mapid, m, routes_in, blist, go_by_map, got, report, order_boss
                 poly.extend(seg)
                 for j in marks:
                     hints[base + j + 1] = text   # shown while heading for / standing at this point
+                if isinstance(fixed, str):
+                    # vertices first..last (1-based) follow the escorted NPC; a stretch right after its own joins it
+                    if escorting and escorting[-1][2] == fixed and escorting[-1][1] >= base:
+                        escorting[-1][1] = base + len(seg)
+                    else:
+                        escorting.append([base + 1, base + len(seg), fixed])
 
         # places to visit right after a boss, whichever comes next (an altar its death unlocks)
         after = {}
@@ -453,7 +460,7 @@ def nav_routes(M, mapid, m, routes_in, blist, go_by_map, got, report, order_boss
             pieces = []
             vias = via.get(k, [])
             # via points on the boss's escort path are hints along it (Thrall's stops), the rest are walked to first
-            esc = (escorts or {}).get(bl[k]['name'])
+            esc, who = (escorts or {}).get(bl[k]['name']) or (None, None)
             on_esc = []
             if esc:
                 at = [navmesh.rc_to_wow(v[1])[:2] for v in vias]
@@ -479,10 +486,10 @@ def nav_routes(M, mapid, m, routes_in, blist, go_by_map, got, report, order_boss
                         if i == 0 and ps:
                             ps[-1] = (ps[-1][0], ps[-1][1], text)   # at the start: where the escort is begun
                         elif text:
-                            ps.append((esc[start:max(i, 1) + 1], False, text, True))
+                            ps.append((esc[start:max(i, 1) + 1], False, text, who or True))
                             start = max(i, 1)
                     if start < len(esc) - 1:
-                        ps.append((esc[start:], False, None, True))
+                        ps.append((esc[start:], False, None, who or True))
                     pieces += ps
                     nonlocal_total[0] += sum(math.dist(a, b) for a, b in zip(esc, esc[1:]))
                     cur, cur_pt = epe, epte
@@ -520,6 +527,7 @@ def nav_routes(M, mapid, m, routes_in, blist, go_by_map, got, report, order_boss
         routes.append({'name': R['name'], 'faction': R.get('faction'), 'hard': R.get('hard'), 'gate': R.get('gate'),
                        'diffs': R.get('diffs'), 'start': R['start'], 'order': order,
                        'poly': poly, 'stops': stops, 'tele': tele_idx, 'teleText': tele_text, 'hints': hints,
+                       'escort': escorting,
                        'at': {index_of[b['name']] + 1: b['pos'] for b in R['bosses'] if b['name'] in R.get('at', {})},
                        'length': total + nonlocal_total[0] - cfg.DROP_PENALTY * R0.route_drops})
     return routes

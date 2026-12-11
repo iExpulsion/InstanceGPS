@@ -81,6 +81,9 @@ local function HintLine(w)
 	elseif w.boss and w.boss.note then
 		-- a quest stop's item to use (QuestGPS.lua), which says more than a patrol nearby
 		return w.boss.note
+	elseif DN.escorting then
+		-- along an escorted NPC's own path (Nav.lua): the route is the way they walk
+		return "Escorting %s", DN.escorting
 	end
 	local patrol = DN:NearPatrol()
 	return patrol and "|cffff5050Patrols:|r %s" or "", patrol
