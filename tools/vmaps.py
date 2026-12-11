@@ -17,6 +17,8 @@ MID = 0.5 * 64 * 533.3333
 # about 1.64 yd up: launch speed 7.96 yd/s against gravity 19.29), with a body's height clear over it
 KNEE, BODY = 0.7, 1.8
 JUMP_CLEAR = 1.4
+# yards: the grid of spawn bounds a ray looks up its candidates in (a map has up to ~15,000 spawns; a ray is short)
+CELL = 32.0
 
 
 def to_internal(p):
@@ -153,6 +155,16 @@ class VMap:
                     spawn = self._spawn(r)
                     self.spawns[spawn['id']] = spawn
         self.ok = bool(self.spawns)
+        # each bounded spawn under every CELL its bounds cover; spawns without bounds are tested by every ray
+        self.cells, self.unbounded = {}, []
+        for s in self.spawns.values():
+            if s['bound'] is None:
+                self.unbounded.append(s)
+            else:
+                lo, hi = s['bound']
+                for cx in range(int(lo[0] // CELL), int(hi[0] // CELL) + 1):
+                    for cy in range(int(lo[1] // CELL), int(hi[1] // CELL) + 1):
+                        self.cells.setdefault((cx, cy), []).append(s)
 
     @staticmethod
     def _spawn(r):
@@ -179,8 +191,14 @@ class VMap:
         if L < 1e-6:
             return None
         d = (e - o) / L
+        # the spawns in the cells the ray's box covers, each once
+        near = {s['id']: s for s in self.unbounded}
+        for cx in range(int(min(o[0], e[0]) // CELL), int(max(o[0], e[0]) // CELL) + 1):
+            for cy in range(int(min(o[1], e[1]) // CELL), int(max(o[1], e[1]) // CELL) + 1):
+                for s in self.cells.get((cx, cy), ()):
+                    near[s['id']] = s
         best = None
-        for s in self.spawns.values():
+        for s in near.values():
             if ignore_m2 and s['flags'] & MOD_M2:
                 continue
             if s['bound'] is not None and not _ray_box(o, d, s['bound'][0], s['bound'][1], L):
