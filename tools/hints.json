@@ -936,37 +936,37 @@
      "hint": "With the bombs, talk to Brazen: 'I'm ready to go to Durnholde Keep.' to fly there instead of riding."
     },
     {
-     "x": 2151.7,
-     "y": 248.6,
-     "z": 53.9,
-     "hint": "Use the incendiary bombs on a barrel. Any 5 do; Lieutenant Drake comes about 18 sec after the fifth."
+     "x": 2108.0,
+     "y": 54.9,
+     "z": 53.7,
+     "hint": "Each lodge has one barrel, at one of three spots: use the incendiary bombs on it. Lieutenant Drake comes about 18 sec after the fifth."
+    },
+    {
+     "x": 2080.1,
+     "y": 73.7,
+     "z": 53.7,
+     "hint": "Each lodge has one barrel, at one of three spots: use the incendiary bombs on it. Lieutenant Drake comes about 18 sec after the fifth."
+    },
+    {
+     "x": 2067.5,
+     "y": 106.1,
+     "z": 54.6,
+     "hint": "Each lodge has one barrel, at one of three spots: use the incendiary bombs on it. Lieutenant Drake comes about 18 sec after the fifth."
     },
     {
      "x": 2168.7,
      "y": 244.4,
      "z": 53.7,
-     "hint": "Use the incendiary bombs on a barrel. Any 5 do; Lieutenant Drake comes about 18 sec after the fifth."
-    },
-    {
-     "x": 2176.0,
-     "y": 265.2,
-     "z": 53.6,
-     "hint": "Use the incendiary bombs on a barrel. Any 5 do; Lieutenant Drake comes about 18 sec after the fifth."
-    },
-    {
-     "x": 2199.2,
-     "y": 272.6,
-     "z": 54.0,
-     "hint": "Use the incendiary bombs on a barrel. Any 5 do; Lieutenant Drake comes about 18 sec after the fifth."
+     "hint": "Each lodge has one barrel, at one of three spots: use the incendiary bombs on it. Lieutenant Drake comes about 18 sec after the fifth."
     },
     {
      "x": 2213.6,
      "y": 247.5,
      "z": 53.6,
-     "hint": "Use the incendiary bombs on a barrel. Any 5 do; Lieutenant Drake comes about 18 sec after the fifth."
+     "hint": "Each lodge has one barrel, at one of three spots: use the incendiary bombs on it. Lieutenant Drake comes about 18 sec after the fifth."
     }
    ],
-   "source": "gossip_menu_option 7769 + smart_scripts 18723 (add item 25853), conditions 15/7769 (quest 10283); quest 10282 Old Hillsbrad (Andormu 20130 -> Erozion), 10283 starts at Erozion; Brazen 18725 gossip 7959 (needs item 25853, casts 32892 Brazen Taxi), spawn 2381.76,1170.31; instance_old_hillsbrad.cpp:152-162 (any 5 barrels -> EVENT_SUMMON_LIEUTENANT 18s, at 2172.76,149.54,87.98); Erozion spawn 83475; barrels = GO 182589 spawns 21780, 21790, 21789, 21788, 21783 (the north lodges; 21786 there too, 9 more around x2056-2119,y42-130)",
+   "source": "gossip_menu_option 7769 + smart_scripts 18723 (add item 25853), conditions 15/7769 (quest 10283); quest 10282 Old Hillsbrad (Andormu 20130 -> Erozion), 10283 starts at Erozion; Brazen 18725 gossip 7959 (needs item 25853, casts 32892 Brazen Taxi), spawn 2381.76,1170.31; instance_old_hillsbrad.cpp:152-162 (5 barrels -> EVENT_SUMMON_LIEUTENANT 18s, at 2172.76,149.54,87.98); Erozion spawn 83475; barrels = GO 182589, five pools of three spots (pool_template 1163-1167, one spawned each): one stop per pool, at its middle spot (21793, 21785, 21781, 21790, 21783)",
    "confidence": "high",
    "boss": "Lieutenant Drake"
   },

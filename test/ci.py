@@ -25,7 +25,7 @@ CHECKS = [
     ("hard", "hard.lua", {}, ["cleared:\ttrue"]),
     ("collect steps", "collect.lua", {},
      ["no line, the route:\ttrue", "hint ahead:\ttrue", "step at the start:\ttrue", "own hints:\ttrue", "nearest barrel:\ttrue",
-      "marked:\ttrue", "group member's:\ttrue", "south barrel:\ttrue", "marked when used:\ttrue", "rise confirms it:\ttrue", "last one:\ttrue",
+      "marked:\ttrue", "group member's:\ttrue", "south barrel:\ttrue", "empty spot skipped:\ttrue", "marked when used:\ttrue", "rise confirms it:\ttrue", "last one:\ttrue",
       "points until close:\ttrue", "unconfirmed undone:\ttrue", "step ticks garbage-free:\ttrue",
       "on to Drake:\ttrue", "line gone:\ttrue", "barrel hint gone:\ttrue", "reset:\ttrue", "collect test done"]),
     ("collect crates", "collect_cos.lua", {},

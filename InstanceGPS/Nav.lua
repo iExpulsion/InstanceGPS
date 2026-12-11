@@ -802,12 +802,28 @@ local function WorldStateCount(text, pattern)
 	end
 end
 
+local SEEN_AT, SEEN_LEFT = 4, 10   -- yards: a pooled point stood this near and then left this far is taken as empty
+
+-- Whether point k of set c needs nothing more: done, or in a pool (c.grp) another point of which is done
+local function Closed(c, k)
+	return c.done[k] or (c.grp ~= nil and c.gdone[c.grp[k]] == true)
+end
+
+-- The pools (c.grp) with a point done, after the done points change
+local function RefreshGroups(c)
+	if c.grp then
+		c.gdone = c.gdone or {}
+		wipe(c.gdone)
+		for k in pairs(c.done) do c.gdone[c.grp[k]] = true end
+	end
+end
+
 -- The open point of set c nearest (x, y), within its reach (DONE_REACH unless the set has its own); nil for none
-local function OpenNear(c, done, x, y)
+local function OpenNear(c, x, y)
 	local best, bestD
 	local p, reach = c.pts, c.reach or DONE_REACH
 	for k = 1, #p / 3 do
-		if not done[k] then
+		if not Closed(c, k) then
 			local dx, dy = p[k * 3 - 2] - x, p[k * 3 - 1] - y
 			local d = dx * dx + dy * dy
 			if d <= reach * reach and (not bestD or d < bestD) then best, bestD = k, d end
@@ -837,9 +853,10 @@ function DN:CollectCast(unit, spell)
 			elseif unit:find("^party") or unit:find("^raid") then
 				x, y = UnitWorld(self, unit)
 			end
-			local k = x and OpenNear(c, c.done, x, y)
+			local k = x and OpenNear(c, x, y)
 			if k then
 				c.done[k] = true
+				RefreshGroups(c)
 				c.pend = c.pend or {}
 				c.pendAt = c.pendAt or {}
 				c.pend[#c.pend + 1], c.pendAt[#c.pendAt + 1] = k, GetTime()
@@ -863,23 +880,27 @@ local function ExpirePending(c)
 	local pend = c.pend
 	while pend and pend[1] and GetTime() - c.pendAt[1] > CAST_FRESH do
 		c.done[TakePending(c)] = nil
+		RefreshGroups(c)
 	end
 end
 
 -- Marks the point a plant was made at: one already marked by its use, else the player's, else a group member's
-local function MarkDone(self, c, done)
+local function MarkDone(self, c)
 	if TakePending(c) then return end
-	local k = self.px and OpenNear(c, done, self.px, self.py)
+	local k = self.px and OpenNear(c, self.px, self.py)
 	local raid = GetNumRaidMembers()
 	local n = raid > 0 and raid or GetNumPartyMembers()
 	local prefix = raid > 0 and "raid" or "party"
 	local i = 1
 	while not k and i <= n do
 		local x, y = UnitWorld(self, prefix .. i)
-		k = x and OpenNear(c, done, x, y)
+		k = x and OpenNear(c, x, y)
 		i = i + 1
 	end
-	if k then done[k] = true end
+	if k then
+		c.done[k] = true
+		RefreshGroups(c)
+	end
 end
 
 -- The route's own hints at the sets' points (text -> set): once a set is complete they're left out (Arrow.lua)
@@ -905,13 +926,15 @@ function DN:ReadCollect()
 		local n = WorldStateCount(c.text, c.count)
 		if n and c.down then n = c.need - n end   -- the line says what's left (the Oculus's constructs)
 		if n and n < st.count then
-			st.count, st.done, c.pend, c.pendAt = n, {}, nil, nil
+			st.count, st.done, c.pend, c.pendAt, c.seen = n, {}, nil, nil, nil
 		end
+		c.done = st.done
+		RefreshGroups(c)
 		while n and st.count < n do
-			MarkDone(self, c, st.done)
+			MarkDone(self, c)
 			st.count = st.count + 1
 		end
-		c.live, c.done, c.complete = n, st.done, st.count >= c.need
+		c.live, c.complete = n, st.count >= c.need
 	end
 end
 
@@ -938,6 +961,26 @@ local function Anchors(c, route, lo, hi)
 	return c.anchors
 end
 
+-- For a pooled set (c.grp): the open point the player stands at (c.at), which counts as empty (c.seen) once they
+-- walk off without it being done: the thing spawned at another of its pool's points
+local function Visit(c, px, py)
+	local q, at = c.pts, c.at
+	if at then
+		local dx, dy = q[at * 3 - 2] - px, q[at * 3 - 1] - py
+		if Closed(c, at) then
+			c.at = nil
+		elseif dx * dx + dy * dy > SEEN_LEFT * SEEN_LEFT then
+			c.seen = c.seen or {}
+			c.seen[at], c.at = true, nil
+		end
+	else
+		for k = 1, #q / 3 do
+			local dx, dy = q[k * 3 - 2] - px, q[k * 3 - 1] - py
+			if dx * dx + dy * dy <= SEEN_AT * SEEN_AT and not Closed(c, k) then c.at = k end
+		end
+	end
+end
+
 -- The step to take before `boss` on the leg lo..hi, nil when it has none open: the open point near the player (on
 -- their level, unless the set is done flying) if any, else the first along the route
 function DN:CollectStep(boss, route, lo, hi)
@@ -946,12 +989,13 @@ function DN:CollectStep(boss, route, lo, hi)
 		ExpirePending(c)
 		if inst.bosses[c.boss] == boss and c.live and c.live < c.need then
 			local anchors = Anchors(c, route, lo, hi)
-			local q, done, px, py = c.pts, c.done, self.px, self.py
+			local q, px, py = c.pts, self.px, self.py
+			if c.grp then Visit(c, px, py) end
 			-- on a drake (fly) the map level says nothing, and the next one is further off
 			local reach = max(STEP_NEAR, c.reach or 0)
 			local near, nearD, first
 			for k = 1, #q / 3 do
-				if not done[k] then
+				if not Closed(c, k) and not (c.seen and c.seen[k]) then
 					local dx, dy = q[k * 3 - 2] - px, q[k * 3 - 1] - py
 					local d = dx * dx + dy * dy
 					if d <= reach * reach and (c.fly or not self.pfloor or OnFloor(q[k * 3], self.pfloor))
@@ -967,6 +1011,9 @@ function DN:CollectStep(boss, route, lo, hi)
 				step.x, step.y, step.f = q[k * 3 - 2], q[k * 3 - 1], q[k * 3]
 				step.anchor, step.legStart, step.onRoute, step.point = anchors[k], lo, route, k
 				return step
+			elseif c.seen then
+				-- every spot left was taken as empty, yet the count is short: look at them all again
+				wipe(c.seen)
 			end
 		end
 	end

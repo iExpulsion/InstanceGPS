@@ -1,7 +1,8 @@
--- Collect steps (Old Hillsbrad's barrels): with no count line the route leads as before; with "Incendiary Bombs Set
--- = n/5" the arrow leads to the open barrel near the player, a count going up marks the barrel beside the player or
--- a group member, the step's own lines replace the route's barrel hints, the run keeps what's done, five lead on to
--- Lieutenant Drake, a count going down starts over, and the ticks make no garbage
+-- Collect steps (Old Hillsbrad's barrels, five pools of three spots with one barrel each): with no count line the
+-- route leads as before; with "Incendiary Bombs Set = n/5" the arrow leads to the open spot near the player, a plant
+-- (the bombs' use, or the count going up beside the player or a group member) marks its pool done, a spot stood at
+-- and left is taken as empty, the step's own lines replace the route's barrel hints, the run keeps what's done, five
+-- lead on to Lieutenant Drake, a count going down starts over, and the ticks make no garbage
 local DN = NS.DN
 MOCK.now = 1000000
 MOCK.Fire("ADDON_LOADED", "InstanceGPS")
@@ -60,73 +61,81 @@ local step = DN.wp.boss
 print("step at the start:", step.step == true and step.name == "Barrel" and step.anchor > 10
 	and DN.leg ~= nil and DN.leg.to == step.anchor)
 
--- the step's own line stands in for the route's barrel hints (one text at all five)
+-- the step's own line stands in for the route's barrel hints (one text at all five lodges)
 local own = 0
 for _ in pairs(step.ownSet) do own = own + 1 end
 print("own hints:", own == 1 and step.note == c.hint and step.ownSet[c.hint] == true)
 
--- standing by the third barrel: it's the one to plant, whatever the route order
-standAt(barrel(3))
-print("nearest barrel:", DN.wp.boss.point == 3)
+-- the spots: five pools of three (1-3, 4-6, ... 13-15), one barrel each
+local function pool(k) return c.grp[k] end
 
--- planted: it's marked, the arrow moves to another open barrel close by
+-- standing by spot 5 (pool 2): it's the one to plant, whatever the route order
+standAt(barrel(5))
+print("nearest barrel:", DN.wp.boss.point == 5)
+
+-- planted: marked, and its whole pool is done: the arrow moves on to another pool
 setCount(1)
 local st = DN.run.collect[1]
-print("marked:", st.done[3] == true and st.count == 1 and DN.wp.boss.step == true and DN.wp.boss.point ~= 3)
+print("marked:", st.done[5] == true and st.count == 1 and DN.wp.boss.step == true and pool(DN.wp.boss.point) ~= 2)
 
--- a group member plants the sixth barrel while the player stands away from every barrel: theirs is marked
+-- a group member plants spot 2 (pool 1) while the player stands away from every spot: theirs is marked
 standAt(2133, 216)
 MOCK.party = 1
-MOCK.unitPos = { party1 = { DN:WorldToMap(inst, MOCK.level, barrel(6)) } }
+MOCK.unitPos = { party1 = { DN:WorldToMap(inst, MOCK.level, barrel(2)) } }
 setCount(2)
-print("group member's:", st.done[6] == true and st.count == 2)
+print("group member's:", st.done[2] == true and st.count == 2)
 MOCK.party, MOCK.unitPos = nil, nil
 
--- beside a barrel in the south lodges, off the route: that one, not the next north one on the route
-standAt(barrel(9))
-local south = DN.wp.boss.point == 9
+-- beside a spot in the south lodges, off the route (11, pool 4): that one, not the next on the route
+standAt(barrel(11))
+local south = DN.wp.boss.point == 11
 setCount(3)
-print("south barrel:", south and st.done[9] == true)
+print("south barrel:", south and st.done[11] == true)
 
--- bombs used at barrel 2: marked at once, the arrow moves on before the count rises
+-- spot 13 (pool 5) stood at and left without a plant: taken as empty, so the arrow tries its pool's next spot
+standAt(barrel(13))
+local tried = DN.wp.boss.point == 13
+standAt(barrel(14))
+print("empty spot skipped:", tried and c.seen and c.seen[13] == true and DN.wp.boss.point == 14)
+
+-- bombs used at spot 14: marked at once (pool 5 done), the arrow moves on before the count rises
 MOCK.itemSpells[25853] = "Planting Incendiary Bomb"
-standAt(barrel(2))
 MOCK.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Planting Incendiary Bomb", "")
 MOCK.Tick(0.2)
-print("marked when used:", st.done[2] == true and st.count == 3 and DN.wp.boss.point ~= 2)
+print("marked when used:", st.done[14] == true and st.count == 3 and pool(DN.wp.boss.point) == 3)
 
--- a step on to barrel 1 (18 yd off), then the count rises: that confirms barrel 2, barrel 1 stays open
-standAt(barrel(1))
+-- on to spot 7 (pool 3), then the count rises: that confirms spot 14, spot 7 stays open
+standAt(barrel(7))
 setCount(4)
-print("rise confirms it:", st.done[2] == true and not st.done[1] and st.count == 4)
+print("rise confirms it:", st.done[14] == true and not st.done[7] and st.count == 4)
 
--- standing at barrel 1, still open: it's the one ("Here")
-print("last one:", DN.wp.boss.step == true and DN.wp.boss.point == 1 and DN.wp.atBoss == true)
+-- standing at spot 7, still open: it's the one ("Here")
+print("last one:", DN.wp.boss.step == true and DN.wp.boss.point == 7 and DN.wp.atBoss == true)
 
--- the arrow points at a targeted barrel 10 yd off rather than showing "Here" (only within 3 yd)
+-- the arrow points at a targeted spot 8 yd off rather than showing "Here" (only within 3 yd)
 local arrow = DN.arrow
 local here, pointed
 local Here, Point = arrow.Here, arrow.Point
 arrow.Here = function() here = true end
 arrow.Point = function() pointed = true end
-local bx, by = barrel(1)
-standAt(bx + 10, by)
+local bx, by = barrel(7)
+standAt(bx + 8, by)
 here, pointed = false, false
 arrow.scripts.OnUpdate(arrow, 0.05)
-local aimed = pointed and not here
+local aimed = pointed and not here and DN.wp.boss.point == 7
 standAt(bx + 1, by)
 here, pointed = false, false
 arrow.scripts.OnUpdate(arrow, 0.05)
 print("points until close:", aimed and here and not pointed)
 arrow.Here, arrow.Point = Here, Point
 
--- bombs used with no rise in the count within 10 sec (missed the barrel): barrel 1 is open again
+-- bombs used with no rise in the count within 10 sec (missed the barrel): spot 7 is open again
 MOCK.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Planting Incendiary Bomb", "")
 MOCK.Tick(0.2)
-local marked = st.done[1] == true
+local marked = st.done[7] == true
 MOCK.now = MOCK.now + 11
 MOCK.Tick(0.2)
-print("unconfirmed undone:", marked and not st.done[1] and DN.wp.boss.point == 1)
+print("unconfirmed undone:", marked and not st.done[7] and DN.wp.boss.point == 7)
 
 -- the steady ticks while the step leads make no garbage
 local function frames(n)

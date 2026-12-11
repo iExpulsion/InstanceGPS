@@ -1340,7 +1340,8 @@ def write_lua(out, path, head=None, open_line='ns.Instances = {', close_line='}'
                         'count=%s, ' % lua_str(c['count']) if c.get('count') else '',
                         'down=true, ' if c.get('down') else '',
                         'reach=%d, ' % c['reach'] if c.get('reach') else '',
-                        'fly=true, ' if c.get('fly') else '')),
+                        'fly=true, ' if c.get('fly') else '',
+                        'grp={%s}, ' % ','.join(map(str, c['groups'])) if c.get('groups') else '')),
                     ', '.join(lua_str(t) for t in c['own']),
                     ','.join('%s,%s,%d' % (f1(q[0]), f1(q[1]), q[2]) for q in c['points']))
                 for c in I['collect']))

@@ -608,25 +608,27 @@ HINT_ITEMS = {
 # {map: [{boss, text (in the line), need, name and hint (the arrow's lines), item (shown on the arrow's button, or
 # None), points}]}, and optionally count (a Lua pattern capturing the number; "n/m" by default), down (the number is
 # what's left, not what's done), reach (yards from the player or a group member a point is marked done in, 20 by
-# default) and fly (done on a drake: map levels don't matter). The line itself shows the count, so the arrow doesn't
-# number the steps.
+# default), fly (done on a drake: map levels don't matter) and groups (each point's spawn pool: one of a group's
+# points has the thing, the client can't tell which; a group is done when any of its points is, and a point stood at
+# and left without that is taken as empty). The line itself shows the count, so the arrow doesn't number the steps.
 # While the count is under `need` the arrow leads to the nearest point not yet done, past the route's own via
 # points there (their hints are the route's fallback without the line). A point is done when the count goes up with
 # the player, or someone in the group, beside it.
 COLLECT = {
     # instance_old_hillsbrad.cpp: any 5 of 15 barrels (GO 182589) raise WORLD_STATE_OLD_HILLSBRAD_BARRELS_PLANTED,
-    # shown as "Incendiary Bombs Set = 3/5" (in game 2026-12-11). All fifteen: the six in the north lodges the route
-    # visits (spawns 21780, 21790, 21789, 21788, 21783, 21786), then the nine in the south ones, so the arrow takes
-    # whichever is near (beside a south barrel it pointed 170 yd north, 2026-12-11).
+    # shown as "Incendiary Bombs Set = 3/5" (in game 2026-12-11). The 15 spawns are five pools (pool_template
+    # 1163-1167, one of three each: pool_gameobject), so five barrels stand, one per lodge or corner, and all five are
+    # needed; the client can't tell which spot of a group has it. `groups` names each point's pool.
     560: [{'boss': 'Lieutenant Drake', 'text': 'Incendiary Bombs Set', 'need': 5,
-           'name': 'Barrel', 'hint': 'Use the incendiary bombs on a barrel. Any 5 do; Lieutenant Drake comes about '
-                                     '18 sec after the fifth.',
+           'name': 'Barrel', 'hint': 'Each lodge has one barrel, at one of three spots: use the incendiary bombs on '
+                                     'it. Lieutenant Drake comes about 18 sec after the fifth.',
            'item': 25853,
-           'points': [(2151.7, 248.6, 53.9), (2168.7, 244.4, 53.7), (2176.0, 265.2, 53.6), (2199.2, 272.6, 54.0),
-                      (2213.6, 247.5, 53.6), (2226.6, 251.6, 53.8),
-                      (2067.5, 106.1, 54.6), (2100.1, 43.5, 53.6), (2080.2, 64.7, 53.9), (2080.1, 73.7, 53.7),
-                      (2056.1, 112.4, 54.6), (2078.5, 130.0, 54.3), (2062.7, 77.2, 53.9), (2108.0, 54.9, 53.7),
-                      (2119.2, 42.5, 53.8)]}],
+           'points': [(2213.6, 247.5, 53.6), (2226.6, 251.6, 53.8), (2199.2, 272.6, 54.0),    # 1163: 21783 21786 21788
+                      (2151.7, 248.6, 53.9), (2176.0, 265.2, 53.6), (2168.7, 244.4, 53.7),    # 1164: 21780 21789 21790
+                      (2067.5, 106.1, 54.6), (2056.1, 112.4, 54.6), (2078.5, 130.0, 54.3),    # 1165: 21781 21787 21791
+                      (2080.2, 64.7, 53.9), (2080.1, 73.7, 53.7), (2062.7, 77.2, 53.9),       # 1166: 21784 21785 21792
+                      (2100.1, 43.5, 53.6), (2108.0, 54.9, 53.7), (2119.2, 42.5, 53.8)],      # 1167: 21782 21793 21794
+           'groups': [1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5]}],
     # instance_culling_of_stratholme.cpp: each of the five Suspicious Grain Crates (GO 190094, spawns 67579-67583) hit
     # by the Arcane Disruptor (item 37888, spell 49590; npc_crate_helper) raises WORLD_STATE_..._CRATES_REVEALED,
     # "Plagued Crates Revealed = %3480w/5" (WorldStateUI.dbc 185). The line shows once Chromie is spoken to (state
