@@ -6,6 +6,8 @@ local floor = math.floor
 
 -- Yards from the boss within which the arrow points down at the player
 DN.AT_BOSS_YARDS = 20
+-- ...but at a collect step's point (a barrel among others) it keeps pointing at it until this close
+DN.AT_STEP_YARDS = 3
 
 local arrow = R.NewArrow({
 	name = "InstanceGPSArrow",
@@ -112,7 +114,7 @@ arrow:SetScript("OnUpdate", function(self, elapsed)
 		if w.x then
 			local dist, atBoss = w.dist, w.atBoss
 			-- at the boss the arrow points down at the player and bobs, as QuestGPS's does in an objective's area
-			if atBoss and dist < DN.AT_BOSS_YARDS then
+			if atBoss and dist < (w.boss.step and DN.AT_STEP_YARDS or DN.AT_BOSS_YARDS) then
 				self:Here()
 			else
 				self:Point(DN.px, DN.py, GetPlayerFacing() or 0, w.x, w.y, false)

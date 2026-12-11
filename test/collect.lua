@@ -88,20 +88,47 @@ local south = DN.wp.boss.point == 9
 setCount(3)
 print("south barrel:", south and st.done[9] == true)
 
--- bombs used at barrel 2, then a step on to barrel 1 (18 yd off) before the count rises: barrel 2 is marked, where
--- the bombs were used, not barrel 1 where the player stands
-MOCK.itemSpells[25853] = "Plant Incendiary Bombs"
+-- bombs used at barrel 2: marked at once, the arrow moves on before the count rises
+MOCK.itemSpells[25853] = "Planting Incendiary Bomb"
 standAt(barrel(2))
-MOCK.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Plant Incendiary Bombs", "")
+MOCK.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Planting Incendiary Bomb", "")
+MOCK.Tick(0.2)
+print("marked when used:", st.done[2] == true and st.count == 3 and DN.wp.boss.point ~= 2)
+
+-- a step on to barrel 1 (18 yd off), then the count rises: that confirms barrel 2, barrel 1 stays open
 standAt(barrel(1))
 setCount(4)
-print("marked where used:", st.done[2] == true and not st.done[1])
+print("rise confirms it:", st.done[2] == true and not st.done[1] and st.count == 4)
 
 -- standing at barrel 1, still open: it's the one ("Here")
 print("last one:", DN.wp.boss.step == true and DN.wp.boss.point == 1 and DN.wp.atBoss == true)
 
--- the steady ticks while the step leads make no garbage
+-- the arrow points at a targeted barrel 10 yd off rather than showing "Here" (only within 3 yd)
 local arrow = DN.arrow
+local here, pointed
+local Here, Point = arrow.Here, arrow.Point
+arrow.Here = function() here = true end
+arrow.Point = function() pointed = true end
+local bx, by = barrel(1)
+standAt(bx + 10, by)
+here, pointed = false, false
+arrow.scripts.OnUpdate(arrow, 0.05)
+local aimed = pointed and not here
+standAt(bx + 1, by)
+here, pointed = false, false
+arrow.scripts.OnUpdate(arrow, 0.05)
+print("points until close:", aimed and here and not pointed)
+arrow.Here, arrow.Point = Here, Point
+
+-- bombs used with no rise in the count within 10 sec (missed the barrel): barrel 1 is open again
+MOCK.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Planting Incendiary Bomb", "")
+MOCK.Tick(0.2)
+local marked = st.done[1] == true
+MOCK.now = MOCK.now + 11
+MOCK.Tick(0.2)
+print("unconfirmed undone:", marked and not st.done[1] and DN.wp.boss.point == 1)
+
+-- the steady ticks while the step leads make no garbage
 local function frames(n)
 	for _ = 1, n do
 		MOCK.Tick(0.05)

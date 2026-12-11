@@ -816,7 +816,7 @@ local function OpenNear(c, done, x, y)
 	return best
 end
 
-local CAST_FRESH = 10    -- seconds: a use of the set's item this recent says where the count's rise happened
+local CAST_FRESH = 10    -- seconds: a point marked when the set's item was used waits this long for the count to rise
 
 -- The world position of a group member (a party or raid unit), nil when the map doesn't show them
 local function UnitWorld(self, unit)
@@ -824,28 +824,52 @@ local function UnitWorld(self, unit)
 	if mx and (mx ~= 0 or my ~= 0) then return self:MapToWorld(self.inst, self.pfloor, mx, my) end
 end
 
--- Someone in the group cast a spell (UNIT_SPELLCAST_SUCCEEDED): the use of a set's item is kept with where it was
--- used. The count rises a moment later, when the player may have walked on toward the next point (Old Hillsbrad:
--- the barrel beside them was marked and the one bombed left open, 2026-12-11).
+-- Someone in the group cast a spell (UNIT_SPELLCAST_SUCCEEDED): a use of a set's item marks the open point where it
+-- was used at once, so the arrow moves on without waiting for the count (Old Hillsbrad, 2026-12-11), and waits in
+-- c.pend for the count's rise to confirm it. The rise comes a moment later, when the player may have walked on: by
+-- then the point nearest them could be the next one.
 function DN:CollectCast(unit, spell)
 	for _, c in ipairs(self.inst and self.inst.collect or NO_STOPS) do
-		if c.item and spell == GetItemSpell(c.item) then
+		if c.item and c.done and spell == GetItemSpell(c.item) then
 			local x, y
 			if unit == "player" then
 				x, y = self.px, self.py
 			elseif unit:find("^party") or unit:find("^raid") then
 				x, y = UnitWorld(self, unit)
 			end
-			if x then c.castX, c.castY, c.castAt = x, y, GetTime() end
+			local k = x and OpenNear(c, c.done, x, y)
+			if k then
+				c.done[k] = true
+				c.pend = c.pend or {}
+				c.pendAt = c.pendAt or {}
+				c.pend[#c.pend + 1], c.pendAt[#c.pendAt + 1] = k, GetTime()
+			end
 		end
 	end
 end
 
--- Marks the point a plant was made at: where the set's item was just used, else the player's, else a group member's
+-- Takes the oldest point marked by a use still waiting for its count, nil for none
+local function TakePending(c)
+	local k = c.pend and c.pend[1]
+	if k then
+		table.remove(c.pend, 1)
+		table.remove(c.pendAt, 1)
+	end
+	return k
+end
+
+-- Points marked by a use whose count never rose (the spell went off away from a barrel): open again
+local function ExpirePending(c)
+	local pend = c.pend
+	while pend and pend[1] and GetTime() - c.pendAt[1] > CAST_FRESH do
+		c.done[TakePending(c)] = nil
+	end
+end
+
+-- Marks the point a plant was made at: one already marked by its use, else the player's, else a group member's
 local function MarkDone(self, c, done)
-	local fresh = c.castAt and GetTime() - c.castAt <= CAST_FRESH
-	c.castAt = nil
-	local k = fresh and OpenNear(c, done, c.castX, c.castY) or self.px and OpenNear(c, done, self.px, self.py)
+	if TakePending(c) then return end
+	local k = self.px and OpenNear(c, done, self.px, self.py)
 	local raid = GetNumRaidMembers()
 	local n = raid > 0 and raid or GetNumPartyMembers()
 	local prefix = raid > 0 and "raid" or "party"
@@ -881,7 +905,7 @@ function DN:ReadCollect()
 		local n = WorldStateCount(c.text, c.count)
 		if n and c.down then n = c.need - n end   -- the line says what's left (the Oculus's constructs)
 		if n and n < st.count then
-			st.count, st.done = n, {}
+			st.count, st.done, c.pend, c.pendAt = n, {}, nil, nil
 		end
 		while n and st.count < n do
 			MarkDone(self, c, st.done)
@@ -919,6 +943,7 @@ end
 function DN:CollectStep(boss, route, lo, hi)
 	local inst = self.inst
 	for _, c in ipairs(inst.collect or NO_STOPS) do
+		ExpirePending(c)
 		if inst.bosses[c.boss] == boss and c.live and c.live < c.need then
 			local anchors = Anchors(c, route, lo, hi)
 			local q, done, px, py = c.pts, c.done, self.px, self.py
