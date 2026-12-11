@@ -452,6 +452,14 @@ def nav_routes(M, mapid, m, routes_in, blist, go_by_map, got, report, order_boss
             tgt, tgt_pt = located[k]
             pieces = []
             vias = via.get(k, [])
+            # via points on the boss's escort path are hints along it (Thrall's stops), the rest are walked to first
+            esc = (escorts or {}).get(bl[k]['name'])
+            on_esc = []
+            if esc:
+                at = [navmesh.rc_to_wow(v[1])[:2] for v in vias]
+                near = [(min(range(len(esc)), key=lambda i: math.dist(esc[i][:2], w)), w, v) for w, v in zip(at, vias)]
+                on_esc = sorted((i, v[2]) for i, w, v in near if math.dist(esc[i][:2], w) <= cfg.ESCORT_VIA)
+                vias = [v for i, w, v in near if math.dist(esc[i][:2], w) > cfg.ESCORT_VIA]
             if any_order.get(k):
                 vias = shortest_visit(vias, cur, tgt)
             for vp, vpt, text in after.get(prev, []) + vias:
@@ -460,14 +468,22 @@ def nav_routes(M, mapid, m, routes_in, blist, go_by_map, got, report, order_boss
                     ps[-1] = (ps[-1][0], ps[-1][1], text)
                 pieces += ps
                 cur, cur_pt = vp, vpt
-            esc = (escorts or {}).get(bl[k]['name'])
             if esc:
-                # walk to where the escort starts, follow it, then on to the boss
+                # walk to where the escort starts, follow it (split at the hints on it), then on to the boss
                 ep, ept = R0.locate(esc[0])
                 epe, epte = R0.locate(esc[-1])
                 if ep is not None and epe is not None:
-                    pieces += walk(cur, cur_pt, ep, ept, bl[k]['name'])
-                    pieces.append((esc, False, None, True))
+                    ps = walk(cur, cur_pt, ep, ept, bl[k]['name'])
+                    start = 0
+                    for i, text in on_esc:
+                        if i == 0 and ps:
+                            ps[-1] = (ps[-1][0], ps[-1][1], text)   # at the start: where the escort is begun
+                        elif text:
+                            ps.append((esc[start:max(i, 1) + 1], False, text, True))
+                            start = max(i, 1)
+                    if start < len(esc) - 1:
+                        ps.append((esc[start:], False, None, True))
+                    pieces += ps
                     nonlocal_total[0] += sum(math.dist(a, b) for a, b in zip(esc, esc[1:]))
                     cur, cur_pt = epe, epte
                 else:

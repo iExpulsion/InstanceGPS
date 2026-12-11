@@ -493,9 +493,15 @@ BOSS_VIA = {
 }
 
 # Escorts: after the boss's via points, the route follows this NPC's escort path (its rows in
-# the world DB's `waypoints` table) instead of the navmesh, since that's the way the NPC walks.
+# the world DB's `waypoints` or `script_waypoint` table) instead of the navmesh, since that's the way the NPC walks.
+# {map: {boss: entry}}, or (entry, first, last) for the waypoints first..last only (an escort spanning bosses). Via
+# points on the path (within ESCORT_VIA yards of it) are hints along it, not places walked to before it.
+ESCORT_VIA = 15
 ESCORTS = {
     43: {'Mutanus the Devourer': 3678},   # Disciple of Naralex: entrance -> Naralex's chamber
+    # Thrall (script_waypoint 17876, old_hillsbrad.cpp): 0-29 his cell to where he waits for Skarloc, 29-101 on to
+    # Tarren Mill (60, the horse), Taretha (94) and outside the inn, where the Epoch Hunter comes
+    560: {'Captain Skarloc': (17876, 0, 29), 'Epoch Hunter': (17876, 29, 101)},
 }
 
 # Gossip option to pick at multi-destination teleporters: map -> [((x, y, z) of the destination, text)]

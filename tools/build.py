@@ -846,10 +846,12 @@ def build(D, fixups, only=None):
                 b['pos'] = (b['pos'][0], b['pos'][1], z if z is not None else (ref or 0.0))
         if navm is not None and navm.ok:
             escorts = {}
-            for bname, entry in cfg.ESCORTS.get(mapid, {}).items():
+            for bname, spec in cfg.ESCORTS.get(mapid, {}).items():
+                entry, first, last = spec if isinstance(spec, tuple) else (spec, None, None)
                 rows = paths_by_map[mapid].get(('wp', entry)) or paths_by_map[mapid].get(('sw', entry))
                 if rows:
-                    escorts[bname] = [p for _, p in sorted(rows)]
+                    escorts[bname] = [p for i, p in sorted(rows) if (first is None or i >= first)
+                                      and (last is None or i <= last)]
                 else:
                     report.append('ESCORT-MISSING %d %s %d' % (mapid, bname, entry))
             def nav(drops, rep):
