@@ -1,5 +1,44 @@
 # Changelog
 
+## 1.10.0
+
+### Navigation
+
+- **Earlier Hints:** A hint on the route (a ledge to drop off, an NPC to talk to, an item to use) now shows about 50
+  yards before its spot instead of at the last corner. It takes the place of the patrol warning, but not of the line
+  saying you're on the wrong map level.
+- **Counted Objectives:** Where the game counts something at the top of the screen before a boss, the arrow follows
+  that count. It leads to the nearest one still to do, keeps pointing at it until you're on it, moves on as soon as
+  you use the item it takes (shown on the arrow's button), and goes on to the boss once the count is full.
+- **Escorts:** Where the route follows an escorted NPC's own path, the arrow says so ("Escorting Thrall") when no hint
+  is up.
+- **Big Instances:** Large instances such as The Escape From Durnholde use far less memory, and the frame drops on
+  the ride to Durnholde Keep are gone.
+- **Shortcut Routes (Experimental):** Shortcuts can now drop onto open ground, not only indoors. The Escape From
+  Durnholde drops into the lodges' pit, and Zul'Gurub, Ruins of Ahn'Qiraj, Zul'Aman and The Obsidian Sanctum gain or
+  lengthen shortcuts.
+
+### The Escape From Durnholde
+
+- **Getting Started:** Erozion's hint explains the quest chain behind the incendiary bombs, and a new hint points to
+  Brazen, who flies you to Durnholde Keep once you have them.
+- **Barrels:** Each of the keep's five lodges holds one barrel, at one of three spots. The arrow follows the
+  Incendiary Bombs Set count, leads to the nearest lodge you haven't bombed, and tries its next spot when the one you
+  checked is empty.
+- **Thrall's Escort:** The route now follows Thrall's own path, along the road to Tarren Mill, with each talk stop
+  where he waits. The hints add what happens if he dies, where Tarren Mill's guards attack, and where to hand in the
+  quests at the end.
+
+### The Culling of Stratholme
+
+- **Grain Crates:** Once you've spoken to Chromie, the arrow leads to the nearest crate not yet revealed, with the
+  Arcane Disruptor on its button, then on to Meathook.
+
+### The Oculus
+
+- **Centrifuge Constructs:** After Drakos, the arrow leads to the nearest construct still standing, then on to Varos
+  once all ten are down.
+
 ## 1.9.0
 
 ### Blackrock Depths
