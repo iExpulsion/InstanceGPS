@@ -759,9 +759,148 @@ local function StepsBetween(route, a, b)
 	return false
 end
 
+-------------------------------------------------------------------------------- collect steps
+
+-- A boss's "N of these first" (Data.lua `collect`, tools/config.py COLLECT): the server counts them in a world state
+-- line ("Incendiary Bombs Set = 3/5"). While that line shows a count under `need`, the leg's target is the nearest
+-- point not yet done, a stop like QuestGPS's: the route up to its anchor vertex, then straight out to it. Which points
+-- are done the line doesn't say: a count going up marks the open point nearest the player or a group member.
+local STEP_NEAR = 40     -- yards: an open point this near (on the player's level) goes first, whatever the route order
+local DONE_REACH = 20    -- yards: a count going up marks the open point this near someone in the group
+local NO_STOPS = {}
+
+-- The count in the world state line containing `text`, nil while no such line shows
+local function WorldStateCount(text)
+	for i = 1, GetNumWorldStateUI() do
+		local _, state, line = GetWorldStateUIInfo(i)
+		if line and state ~= 0 and line:find(text, 1, true) then
+			return tonumber(line:match("(%d+)%s*/%s*%d+"))
+		end
+	end
+end
+
+-- The open point of set c nearest (x, y), within DONE_REACH; nil for none
+local function OpenNear(c, done, x, y)
+	local best, bestD
+	local p = c.pts
+	for k = 1, #p / 3 do
+		if not done[k] then
+			local dx, dy = p[k * 3 - 2] - x, p[k * 3 - 1] - y
+			local d = dx * dx + dy * dy
+			if d <= DONE_REACH * DONE_REACH and (not bestD or d < bestD) then best, bestD = k, d end
+		end
+	end
+	return best
+end
+
+-- Marks the point a plant was made at: the player's, else a group member's
+local function MarkDone(self, c, done)
+	local k = self.px and OpenNear(c, done, self.px, self.py)
+	local raid = GetNumRaidMembers()
+	local n = raid > 0 and raid or GetNumPartyMembers()
+	local prefix = raid > 0 and "raid" or "party"
+	local i = 1
+	while not k and i <= n do
+		local mx, my = GetPlayerMapPosition(prefix .. i)
+		if mx and (mx ~= 0 or my ~= 0) then
+			local x, y = self:MapToWorld(self.inst, self.pfloor, mx, my)
+			k = x and OpenNear(c, done, x, y)
+		end
+		i = i + 1
+	end
+	if k then done[k] = true end
+end
+
+-- The step's lines for its count: "Barrel 4 of 5" and what to do, the last one's own
+local function StepLines(c, count)
+	local step = c.step
+	step.name = c.name:format(min(count + 1, c.need), c.need)
+	step.note = count + 1 >= c.need and c.last or c.hint
+end
+
+-- Reads each set's count (world states changed, or a new instance or run); a count going down is a reset
+function DN:ReadCollect()
+	local inst, run = self.inst, self.run
+	for i, c in ipairs(inst and run and inst.collect or NO_STOPS) do
+		if not c.step then
+			c.step = { step = true, set = c, item = c.item, ownSet = {} }
+			for _, t in ipairs(c.own) do c.step.ownSet[t] = true end
+		end
+		run.collect = run.collect or {}
+		local st = run.collect[i]
+		if not st then
+			st = { count = 0, done = {} }
+			run.collect[i] = st
+		end
+		local n = WorldStateCount(c.text)
+		if n and n < st.count then
+			st.count, st.done = n, {}
+		end
+		while n and st.count < n do
+			MarkDone(self, c, st.done)
+			st.count = st.count + 1
+		end
+		c.live, c.done = n, st.done
+		StepLines(c, st.count)
+	end
+end
+
+DN:On("RUN_CHANGED", function() DN:ReadCollect() end)
+
+-- Set c's step on the leg lo..hi of `route`: each point's anchor is the leg's vertex nearest it (another level
+-- counting OTHER_FLOOR more), worked out once per leg
+local function Anchors(c, route, lo, hi)
+	if c.anchorRoute ~= route or c.anchorLo ~= lo or c.anchorHi ~= hi then
+		c.anchorRoute, c.anchorLo, c.anchorHi = route, lo, hi
+		c.anchors = c.anchors or {}
+		local p, q = route.path, c.pts
+		for k = 1, #q / 3 do
+			local best, bestD = lo, huge
+			for v = lo, hi do
+				local o = (v - 1) * 3
+				local dx, dy = p[o + 1] - q[k * 3 - 2], p[o + 2] - q[k * 3 - 1]
+				local d = sqrt(dx * dx + dy * dy) + (OnFloor(p[o + 3], q[k * 3]) and 0 or OTHER_FLOOR)
+				if d < bestD then best, bestD = v, d end
+			end
+			c.anchors[k] = best
+		end
+	end
+	return c.anchors
+end
+
+-- The step to take before `boss` on the leg lo..hi, nil when it has none open: the open point near the player (on
+-- their level) if any, else the first along the route
+function DN:CollectStep(boss, route, lo, hi)
+	local inst = self.inst
+	for _, c in ipairs(inst.collect or NO_STOPS) do
+		if inst.bosses[c.boss] == boss and c.live and c.live < c.need then
+			local anchors = Anchors(c, route, lo, hi)
+			local q, done, px, py = c.pts, c.done, self.px, self.py
+			local near, nearD, first
+			for k = 1, #q / 3 do
+				if not done[k] then
+					local dx, dy = q[k * 3 - 2] - px, q[k * 3 - 1] - py
+					local d = dx * dx + dy * dy
+					if d <= STEP_NEAR * STEP_NEAR and (not self.pfloor or OnFloor(q[k * 3], self.pfloor))
+						and (not nearD or d < nearD) then
+						near, nearD = k, d
+					end
+					if not first or anchors[k] < anchors[first] then first = k end
+				end
+			end
+			local k = near or first
+			if k then
+				local step = c.step
+				step.x, step.y, step.f = q[k * 3 - 2], q[k * 3 - 1], q[k * 3]
+				step.anchor, step.legStart, step.onRoute, step.point = anchors[k], lo, route, k
+				return step
+			end
+		end
+	end
+end
+
 -- the current leg, DN.leg: one table filled again on every tick
 local legBuf = {}
-local NO_STOPS = {}
 
 -- Where to head next: the next boss, or a quest stop on the way to it (QuestGPS's objectives in this instance,
 -- QuestGPS.lua). A quest stop sits off the route at its `anchor` vertex; one between the previous boss's stop and
@@ -786,7 +925,10 @@ function DN:NextTarget()
 				onLeg = q
 			end
 		end
-		if onLeg then
+		local step = self:CollectStep(boss, route, lo, hi)
+		if step and (not onLeg or step.anchor <= onLeg.anchor) then
+			target = step
+		elseif onLeg then
 			onLeg.legStart = lo
 			target = onLeg
 		end
@@ -807,15 +949,16 @@ function DN:NextWaypoint()
 	if not boss or not boss.x then return nil end
 	-- prefer the active route; a boss outside it (another wing) uses its own route. A quest stop is reached by
 	-- following the route to its anchor and then straight out to it (nothing to follow when the anchor is the
-	-- leg's start).
+	-- leg's start). A collect step is reached the same way.
 	local route, target, legStart = self:ActiveRoute(), nil, nil
-	if boss.quest then
+	local stop = boss.quest or boss.step
+	if stop then
 		route = boss.onRoute
 		if boss.anchor > boss.legStart then target, legStart = boss.anchor, boss.legStart end
 	end
 	for pass = 1, 2 do
 		local r = pass == 1 and route or inst.routes[boss.route or 1]
-		if r and not target and not boss.quest then
+		if r and not target and not stop then
 			for k, bi in ipairs(r.order) do
 				if inst.bosses[bi] == boss then target, legStart = r.stops[k], k > 1 and r.stops[k - 1] or 1 end
 			end
@@ -839,7 +982,10 @@ function DN:NextWaypoint()
 	-- way it went doesn't send you down the other pass; off the leg, use the whole route.
 	-- remember progress along the leg; a new leg (or route) starts over
 	if self.progressLeg ~= target or self.progressRoute ~= route then
-		self.progress, self.progressLeg, self.progressRoute = legStart, target, route
+		-- a collect step moving on to its next point keeps our place on the same leg, short of the new target
+		local keep = self.progressRoute == route and self.progressFrom == legStart and self.progress
+		self.progress = keep and max(legStart, min(keep, target - 1)) or legStart
+		self.progressLeg, self.progressRoute, self.progressFrom = target, route, legStart
 	end
 	-- the walkable layer we're on (the graph): route passes on another layer don't count, and off the leg the way
 	-- back is walked on the graph

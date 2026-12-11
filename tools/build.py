@@ -1060,6 +1060,17 @@ def build(D, fixups):
                     inst['levelPts'].append((p[0], p[1], p[2], mask))
         if inst['patrols']:
             report.append('PATROLS %d %s %d' % (mapid, m[5], len(inst['patrols'])))
+        inst['collect'] = []
+        for c in cfg.COLLECT.get(mapid, []):
+            bi = next((i for i, b in enumerate(blist, 1) if b['name'] == c['boss']), None)
+            if bi is None:
+                raise SystemExit('COLLECT %d: no boss %r' % (mapid, c['boss']))
+            # the route's own via points at the set's points: the arrow says the step's lines there instead
+            own = sorted({t for R in routes for i, t in (R.get('hints') or {}).items()
+                          if any(math.dist(R['poly'][i - 1][:2], q[:2]) < 1 for q in c['points'])})
+            inst['collect'].append(dict(c, boss=bi, own=own, points=[(q[0], q[1], floor_of(q)) for q in c['points']]))
+            report.append('COLLECT %d %s %s: %d of %d points, %d route hints' % (
+                mapid, m[5], c['boss'], c['need'], len(c['points']), len(own)))
         # the walkable graph the addon tracks the player's layer on (navgraph.py)
         if navm is not None and navm.ok and routes:
             G = navgraph.build(navm, routes, floor_of)
@@ -1272,6 +1283,13 @@ def write_lua(out, path, head=None, open_line='ns.Instances = {', close_line='}'
         if I.get('patrols'):
             L.append('  patrols={%s},' % ', '.join('{x=%s, y=%s, f=%d, text=%s}' % (
                 f1(s['pos'][0]), f1(s['pos'][1]), s['floor'], lua_str(s['text'])) for s in I['patrols']))
+        if I.get('collect'):
+            L.append('  collect={%s},' % ', '.join(
+                '{boss=%d, text=%s, need=%d, name=%s, hint=%s, last=%s, item=%d, own={%s}, pts={%s}}' % (
+                    c['boss'], lua_str(c['text']), c['need'], lua_str(c['name']), lua_str(c['hint']),
+                    lua_str(c['last']), c['item'], ', '.join(lua_str(t) for t in c['own']),
+                    ','.join('%s,%s,%d' % (f1(q[0]), f1(q[1]), q[2]) for q in c['points']))
+                for c in I['collect']))
         if I.get('levelPts'):
             # masks go in without the offset: Karazhan's reach 250,582
             L.append('  levelPts="%s",' % pack([v for p in I['levelPts'] for v in (p[0], p[1], p[2], p[3] - PACK_OFFSET)]))

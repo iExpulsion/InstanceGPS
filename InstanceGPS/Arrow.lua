@@ -18,6 +18,9 @@ local arrow = R.NewArrow({
 		if b and b.quest then
 			tip:AddLine(b.title, 1, 1, 1)
 			tip:AddLine(b.name, 0.8, 0.8, 0.8)
+		elseif b and b.step then
+			tip:AddLine(b.name, 1, 1, 1)
+			tip:AddLine(b.note, 0.8, 0.8, 0.8, true)
 		elseif b then
 			DN:Fire("BOSS_TOOLTIP", b, tip)
 		end
@@ -53,7 +56,11 @@ end
 
 local function HintLine(w)
 	local f, dist, portal = w.f, w.dist, w.portal
-	if type(portal) == "string" then
+	local step = w.boss and w.boss.step and w.boss
+	if step and (not portal or step.ownSet[portal]) then
+		-- a collect step's own line, over the route's fallback hints at its points
+		return step.note
+	elseif type(portal) == "string" then
 		return portal
 	elseif portal and dist < 12 then
 		return "Use the Teleporter Here"

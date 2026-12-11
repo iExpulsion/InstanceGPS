@@ -113,7 +113,15 @@ function GetInstanceInfo() return mock.instName, mock.itype, mock.diff or 1, moc
 function SetMapToCurrentZone() end
 function GetMapInfo() return mock.mapFile end
 function GetCurrentMapDungeonLevel() return mock.level or 0 end
-function GetPlayerMapPosition() return mock.mx or 0, mock.my or 0 end
+-- group members' map positions: mock.unitPos[unit] = { mx, my }
+function GetPlayerMapPosition(unit)
+	local u = mock.unitPos and mock.unitPos[unit]
+	if u then return u[1], u[2] end
+	return mock.mx or 0, mock.my or 0
+end
+-- the world state lines at the top of the screen: mock.worldStates = { text, ... } (all shown)
+function GetNumWorldStateUI() return mock.worldStates and #mock.worldStates or 0 end
+function GetWorldStateUIInfo(i) return 0, 1, mock.worldStates[i] end
 function GetPlayerFacing() return mock.facing or 0 end
 function UnitExists() return false end
 function EasyMenu() end

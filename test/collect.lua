@@ -1,0 +1,99 @@
+-- Collect steps (Old Hillsbrad's barrels): with no count line the route leads as before; with "Incendiary Bombs Set
+-- = n/5" the arrow leads to the open barrel near the player, a count going up marks the barrel beside the player or
+-- a group member, the step's own lines replace the route's barrel hints, the run keeps what's done, five lead on to
+-- Lieutenant Drake, a count going down starts over, and the ticks make no garbage
+local DN = NS.DN
+MOCK.now = 1000000
+MOCK.Fire("ADDON_LOADED", "InstanceGPS")
+local inst = NS.Instances[560]
+local c = inst.collect[1]
+local drake = inst.bosses[c.boss]
+MOCK.inInstance, MOCK.itype, MOCK.instName, MOCK.mapFile = true, inst.type, inst.name, inst.file
+local p = inst.routes[1].path
+MOCK.level = DN.FirstFloor(p[3]) or 0
+
+local function standAt(x, y)
+	MOCK.mx, MOCK.my = DN:WorldToMap(inst, MOCK.level, x, y)
+	MOCK.Tick(0.2)
+end
+local function barrel(k) return c.pts[k * 3 - 2], c.pts[k * 3 - 1] end
+local function setCount(n)
+	MOCK.worldStates = { ("Incendiary Bombs Set = %d/5"):format(n) }
+	MOCK.Fire("UPDATE_WORLD_STATES")
+	MOCK.Tick(0.2)
+end
+
+standAt(p[1], p[2])
+MOCK.Fire("PLAYER_LOGIN")
+MOCK.Fire("PLAYER_ENTERING_WORLD"); MOCK.Tick(0.2)
+
+-- no count line (before the event, or a client that doesn't show it): the route leads to Drake as before
+print("no line, the route:", DN.wp.boss == drake)
+
+-- the line at 0/5 from the start: the first barrel along the route, reached by following the route past Erozion
+setCount(0)
+local step = DN.wp.boss
+print("step at the start:", step.step == true and step.name == "Barrel 1 of 5" and step.anchor > 10
+	and DN.leg ~= nil and DN.leg.to == step.anchor)
+
+-- the step's own lines stand in for the route's "Barrel n of 5" hints at the barrels
+local own = 0
+for _ in pairs(step.ownSet) do own = own + 1 end
+print("own hints:", own == 5 and step.note == c.hint)
+
+-- standing by the third barrel: it's the one to plant, whatever the route order
+standAt(barrel(3))
+print("nearest barrel:", DN.wp.boss.point == 3)
+
+-- planted: it's marked, the count says "Barrel 2 of 5", the arrow moves to another open barrel close by
+setCount(1)
+local st = DN.run.collect[1]
+print("marked:", st.done[3] == true and st.count == 1 and DN.wp.boss.name == "Barrel 2 of 5"
+	and DN.wp.boss.point ~= 3)
+
+-- a group member plants the sixth barrel while the player stands away from every barrel: theirs is marked
+standAt(2133, 216)
+MOCK.party = 1
+MOCK.unitPos = { party1 = { DN:WorldToMap(inst, MOCK.level, barrel(6)) } }
+setCount(2)
+print("group member's:", st.done[6] == true and st.count == 2)
+MOCK.party, MOCK.unitPos = nil, nil
+
+-- two more by the player: the last one's hint says Drake comes
+standAt(barrel(1)); setCount(3)
+standAt(barrel(2)); setCount(4)
+print("last one:", DN.wp.boss.name == "Barrel 5 of 5" and DN.wp.boss.note == c.last
+	and (DN.wp.boss.point == 4 or DN.wp.boss.point == 5))
+
+-- the steady ticks while the step leads make no garbage
+local arrow = DN.arrow
+local function frames(n)
+	for _ = 1, n do
+		MOCK.Tick(0.05)
+		arrow.scripts.OnUpdate(arrow, 0.05)
+	end
+end
+frames(50)
+MOCK.lean = true
+collectgarbage("collect")
+collectgarbage("stop")
+frames(10)
+local before = collectgarbage("count")
+frames(300)
+local made = collectgarbage("count") - before
+collectgarbage("restart")
+print("step ticks garbage-free:", made < 1, ("%.1f KB"):format(made))
+
+-- the fifth: on to Lieutenant Drake
+standAt(barrel(DN.wp.boss.point)); setCount(5)
+print("on to Drake:", DN.wp.boss == drake)
+
+-- the line gone (after the barrels the server stops sending it): still Drake, the run keeps its count
+MOCK.worldStates = {}
+MOCK.Fire("UPDATE_WORLD_STATES"); MOCK.Tick(0.2)
+print("line gone:", DN.wp.boss == drake and st.count == 5)
+
+-- a count going down (the instance reset): the marks start over
+setCount(0)
+print("reset:", st.count == 0 and next(st.done) == nil and DN.wp.boss.step == true)
+print("collect test done")
