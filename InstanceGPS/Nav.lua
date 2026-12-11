@@ -791,25 +791,25 @@ local STEP_NEAR = 40     -- yards: an open point this near (on the player's leve
 local DONE_REACH = 20    -- yards: a count going up marks the open point this near someone in the group
 local NO_STOPS = {}
 
--- The count in the world state line containing `text`, nil while no such line shows
-local function WorldStateCount(text)
+-- The number in the world state line containing `text` (by `pattern`, "n/m" by default), nil while no such line shows
+local function WorldStateCount(text, pattern)
 	for i = 1, GetNumWorldStateUI() do
 		local _, state, line = GetWorldStateUIInfo(i)
 		if line and state ~= 0 and line:find(text, 1, true) then
-			return tonumber(line:match("(%d+)%s*/%s*%d+"))
+			return tonumber(line:match(pattern or "(%d+)%s*/%s*%d+"))
 		end
 	end
 end
 
--- The open point of set c nearest (x, y), within DONE_REACH; nil for none
+-- The open point of set c nearest (x, y), within its reach (DONE_REACH unless the set has its own); nil for none
 local function OpenNear(c, done, x, y)
 	local best, bestD
-	local p = c.pts
+	local p, reach = c.pts, c.reach or DONE_REACH
 	for k = 1, #p / 3 do
 		if not done[k] then
 			local dx, dy = p[k * 3 - 2] - x, p[k * 3 - 1] - y
 			local d = dx * dx + dy * dy
-			if d <= DONE_REACH * DONE_REACH and (not bestD or d < bestD) then best, bestD = k, d end
+			if d <= reach * reach and (not bestD or d < bestD) then best, bestD = k, d end
 		end
 	end
 	return best
@@ -853,7 +853,8 @@ function DN:ReadCollect()
 			st = { count = 0, done = {} }
 			run.collect[i] = st
 		end
-		local n = WorldStateCount(c.text)
+		local n = WorldStateCount(c.text, c.count)
+		if n and c.down then n = c.need - n end   -- the line says what's left (the Oculus's constructs)
 		if n and n < st.count then
 			st.count, st.done = n, {}
 		end
@@ -889,19 +890,21 @@ local function Anchors(c, route, lo, hi)
 end
 
 -- The step to take before `boss` on the leg lo..hi, nil when it has none open: the open point near the player (on
--- their level) if any, else the first along the route
+-- their level, unless the set is done flying) if any, else the first along the route
 function DN:CollectStep(boss, route, lo, hi)
 	local inst = self.inst
 	for _, c in ipairs(inst.collect or NO_STOPS) do
 		if inst.bosses[c.boss] == boss and c.live and c.live < c.need then
 			local anchors = Anchors(c, route, lo, hi)
 			local q, done, px, py = c.pts, c.done, self.px, self.py
+			-- on a drake (fly) the map level says nothing, and the next one is further off
+			local reach = max(STEP_NEAR, c.reach or 0)
 			local near, nearD, first
 			for k = 1, #q / 3 do
 				if not done[k] then
 					local dx, dy = q[k * 3 - 2] - px, q[k * 3 - 1] - py
 					local d = dx * dx + dy * dy
-					if d <= STEP_NEAR * STEP_NEAR and (not self.pfloor or OnFloor(q[k * 3], self.pfloor))
+					if d <= reach * reach and (c.fly or not self.pfloor or OnFloor(q[k * 3], self.pfloor))
 						and (not nearD or d < nearD) then
 						near, nearD = k, d
 					end

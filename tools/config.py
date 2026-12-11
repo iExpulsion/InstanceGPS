@@ -599,8 +599,11 @@ HINT_ITEMS = {
 
 
 # Things to do N of before a boss, counted by the server in a world state line at the top of the screen:
-# {map: [{boss, text (the line's start; its "n/m" is read), need, name and hint (the arrow's lines), item (shown on the
-# arrow's button), points}]}. The line itself shows the count, so the arrow doesn't number the steps.
+# {map: [{boss, text (in the line), need, name and hint (the arrow's lines), item (shown on the arrow's button, or
+# None), points}]}, and optionally count (a Lua pattern capturing the number; "n/m" by default), down (the number is
+# what's left, not what's done), reach (yards from the player or a group member a point is marked done in, 20 by
+# default) and fly (done on a drake: map levels don't matter). The line itself shows the count, so the arrow doesn't
+# number the steps.
 # While the count is under `need` the arrow leads to the nearest point not yet done, past the route's own via
 # points there (their hints are the route's fallback without the line). A point is done when the count goes up with
 # the player, or someone in the group, beside it.
@@ -625,6 +628,19 @@ COLLECT = {
            'item': 37888,
            'points': [(1579.42, 621.446, 99.7329), (1570.92, 669.933, 102.309), (1629.68, 731.367, 112.847),
                       (1628.98, 812.142, 120.689), (1674.39, 872.307, 120.394)]}],
+    # instance_oculus.cpp: each Centrifuge Construct (27641, the ten spawns 101917-102064 in three clusters by the
+    # rings) that dies lowers WORLD_STATE_OCULUS_CENTRIFUGE_CONSTRUCT_AMOUNT (10 - killed), shown as "Centrifuge
+    # Constructs: %3486w Remaining" (WorldStateUI.dbc 190) from Drakos's death until Varos's (also on entering then).
+    # Killed from a drake at range, so a kill marks the open one nearest within 60 yd.
+    578: [{'boss': 'Varos Cloudstrider', 'text': 'Centrifuge Constructs', 'count': '(%d+) Remaining', 'down': True,
+           'need': 10, 'reach': 60, 'fly': True,
+           'name': 'Centrifuge Construct',
+           'hint': "Kill the Centrifuge Constructs around the rings from your drake. All 10 drop Varos's shield.",
+           'item': None,
+           'points': [(1076.91, 994.304, 432.963), (1071.59, 1103.8, 432.963), (1129.71, 993.231, 432.963),
+                      (1004.94, 1202.98, 439.515), (1025.53, 1210.88, 439.515), (1023.65, 1190.88, 439.515),
+                      (1124.4, 1109.75, 432.963), (1041.18, 877.575, 439.515), (1023.17, 893.271, 439.515),
+                      (1045.16, 899.433, 439.515)]}],
 }
 
 
