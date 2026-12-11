@@ -14,7 +14,7 @@ point in the instance (they sit on walkable ground), plus the instance teleporte
 
 Usage: python build.py <out Data.lua> [--cache DIR]
 """
-import collections, heapq, itertools, json, math, os, random, sys
+import collections, glob, heapq, itertools, json, math, os, random, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -420,7 +420,18 @@ def boss_precedence(mapid, bl, blist, report, extra=(), nolast=False):
     return prec, last
 
 
-def build(D, fixups):
+def route_maps(D):
+    """The instances to route, in order: those with encounters (dungeons and raids), less SKIP_MAPS, only DN_MAPS's
+    when set."""
+    only = os.environ.get('DN_MAPS')
+    want = only and set(only.split(','))
+    return [mapid for mapid in sorted({r[1] for r in D['de']})
+            if D['map'].get(mapid) and D['map'][mapid][2] in (1, 2) and mapid not in cfg.SKIP_MAPS
+            and (not want or str(mapid) in want)]
+
+
+def build(D, fixups, only=None):
+    """Routes the instances (route_maps, or the map ids in `only`): {map: instance}, the report lines."""
     maps = D['map']
     ct = {r[0]: r for r in D['creature_template']}
     parent = {}
@@ -501,14 +512,8 @@ def build(D, fixups):
     for r in D['de']:
         enc_by_map[r[1]].append(r)
 
-    for mapid in sorted(enc_by_map):
-        m = maps.get(mapid)
-        if not m or m[2] not in (1, 2):
-            continue
-        if mapid in cfg.SKIP_MAPS:
-            continue
-        if os.environ.get('DN_MAPS') and str(mapid) not in os.environ['DN_MAPS'].split(','):
-            continue
+    for mapid in route_maps(D) if only is None else sorted(only):
+        m = maps[mapid]
         def map_geometry(wma_rows, dm_rows):
             wma = wma_rows[0] if wma_rows else None
             floors = {}
@@ -1080,11 +1085,52 @@ def build(D, fixups):
             report.append('GRAPH %d %-28s nodes=%5d edges=%5d kb=%6.1f stacked=%4d nonode=%d' % (
                 mapid, m[5][:28], len(G['nodes']), len(G['edges']), graph_kb(inst), G['stacked'], G['nonode']))
         out[mapid] = inst
+    return out, report
+
+
+def graph_total(out):
+    """The report's GRAPH TOTAL line for the instances built, or none."""
     graphs = [I for I in out.values() if I.get('graph')]
-    if graphs:
-        report.append('GRAPH TOTAL instances=%d nodes=%d edges=%d kb=%.1f' % (
-            len(graphs), sum(len(I['graph']['nodes']) for I in graphs), sum(len(I['graph']['edges']) for I in graphs),
-            sum(graph_kb(I) for I in graphs)))
+    return ['GRAPH TOTAL instances=%d nodes=%d edges=%d kb=%.1f' % (
+        len(graphs), sum(len(I['graph']['nodes']) for I in graphs), sum(len(I['graph']['edges']) for I in graphs),
+        sum(graph_kb(I) for I in graphs))] if graphs else []
+
+
+def build_one(job):
+    """One instance in a worker process (build_parallel): its {map: instance} and report lines, or the message a
+    check stopped the build with."""
+    global CACHE_DIR
+    mapid, dbc_dir, cache, fixups = job
+    CACHE_DIR = cache
+    try:
+        return build(load_all(dbc_dir, cache), fixups, only={mapid})
+    except SystemExit as e:
+        return str(e)
+
+
+def map_weight(mapid):
+    """A guess at how long an instance takes, to start the slow ones first: its navmesh's size on disk."""
+    return sum(os.path.getsize(p) for p in glob.glob(os.path.join(cfg.MMAPS_DIR or '', '%03d*.mmtile' % mapid)))
+
+
+def build_parallel(D, fixups, dbc_dir, cache, jobs):
+    """build() with each instance in its own worker process, `jobs` at a time; the result and report lines in map
+    order, as build() gives them."""
+    from concurrent.futures import ProcessPoolExecutor, as_completed
+    todo = sorted(route_maps(D), key=map_weight, reverse=True)
+    done = {}
+    with ProcessPoolExecutor(max_workers=jobs, max_tasks_per_child=1) as pool:
+        futures = {pool.submit(build_one, (m, dbc_dir, cache, fixups)): m for m in todo}
+        for f in as_completed(futures):
+            done[futures[f]] = f.result()
+            print('built %d of %d (map %d)' % (len(done), len(todo), futures[f]), file=sys.stderr, flush=True)
+    stopped = [r for r in done.values() if isinstance(r, str)]
+    if stopped:
+        sys.exit(stopped[0])
+    out, report = {}, []
+    for m in sorted(done):
+        out.update(done[m][0])
+        report.extend(done[m][1])
     return out, report
 
 
@@ -1351,7 +1397,14 @@ if __name__ == '__main__':
     fixups.setdefault('killsets', {})
     CACHE_DIR = cache
     D = load_all(dbc_dir, cache)
-    out, report = build(D, fixups)
+    # instances in parallel worker processes (--jobs N, 1 for one at a time); a module's build stays in this
+    # process, where overlay.apply changed the config
+    jobs = int(sys.argv[sys.argv.index('--jobs') + 1]) if '--jobs' in sys.argv else max(1, (os.cpu_count() or 1) - 2)
+    if server or jobs == 1:
+        out, report = build(D, fixups)
+    else:
+        out, report = build_parallel(D, fixups, dbc_dir, cache, jobs)
+    report += graph_total(out)
     if server:
         import achstats
         achstats.attach(out, STOCK_DBC, report)
