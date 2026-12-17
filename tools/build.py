@@ -799,11 +799,39 @@ def build(D, fixups, only=None):
 
         def overlap(a, b):
             return area((max(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), min(a[3], b[3])))
+        def on_map(f, x, y):
+            r = floors.get(f)
+            return r is not None and r[0] - 5 <= y <= r[1] + 5 and r[2] - 5 <= x <= r[3] + 5
+
+        # the WMO lookup's level for each spawn it can place on a level whose map holds it
+        placed_spawns = []
+        placed = collections.Counter()
+        if locator is not None:
+            for s in spawns:
+                f = locator.floor(s[10], s[11], s[12])
+                if on_map(f, s[10], s[11]):
+                    placed[f] += 1
+                    placed_spawns.append((s[10], s[11], s[12], f))
+
+        # a point outside every WMO group is on the zone map, where the instance has one (the client's level 1,
+        # Ulduar's siege ground), else on the level of the nearest placed spawn, its height counting
+        # LEVEL_HEIGHT_WEIGHT times (Karazhan's path up the outside of the tower from the stables)
+        def outside_level(p):
+            best, best_d = None, math.inf
+            if on_map(0, p[0], p[1]):
+                best = 0
+            else:
+                for q in placed_spawns:
+                    d = ((q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2
+                         + ((q[2] - p[2]) * cfg.LEVEL_HEIGHT_WEIGHT) ** 2)
+                    if d < best_d and on_map(q[3], p[0], p[1]):
+                        best, best_d = q[3], d
+            return best
+
         nested = {f: [g for g, q in floors.items() if g != f and 0 < area(q) < 0.9 * area(r)
                       and overlap(r, q) > 0.8 * area(q)] for f, r in floors.items()}
         overview = set()
         if locator is not None and any(len(g) >= 2 for g in nested.values()):
-            placed = collections.Counter(locator.floor(s[10], s[11], s[12]) for s in spawns)
             overview = {f for f, g in nested.items()
                         if len(g) >= 2 and placed[f] < cfg.OVERVIEW_MAX_OWN * sum(placed[k] for k in g)
                         and all(overlap(floors[a], floors[b]) < cfg.OVERVIEW_MAX_STACK
@@ -816,8 +844,9 @@ def build(D, fixups, only=None):
                 return 1
             if locator is not None:
                 f = locator.floor(p[0], p[1], p[2])
-                r = floors.get(f)
-                if r is not None and r[0] - 5 <= p[1] <= r[1] + 5 and r[2] - 5 <= p[0] <= r[3] + 5:
+                if not on_map(f, p[0], p[1]):
+                    f = outside_level(p)
+                if f is not None:
                     bits = 1 << f
                     for o in overview:
                         r = floors[o]

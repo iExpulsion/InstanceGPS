@@ -85,3 +85,14 @@ for _, level in ipairs({ 1, 4, 6 }) do
 end
 print("karazhan levels:", DN.inst == kara and DN.OverviewLevels(kara) == 0 and shownOn[1] and not shownOn[4]
 	and not shownOn[6], shownOn[1], shownOn[4], shownOn[6])
+
+-- with no overview there, every route point is on one level, the path up the outside of the tower from the stables
+-- (outside every building piece the game maps to a level) included
+local multi = 0
+for _, route in ipairs(kara.routes) do
+	for i = 3, #route.path, 3 do
+		local m = route.path[i]
+		if m ~= 2 ^ DN.FirstFloor(m) then multi = multi + 1 end
+	end
+end
+print("karazhan one level a point:", multi == 0, multi)
