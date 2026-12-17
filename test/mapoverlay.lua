@@ -1,6 +1,6 @@
 -- The dungeon map overlay: boss rings in RouteUtils' looks by state (next, numbered, killed), the current leg's
--- dots bright and later legs faint, where the rings are for other addons (API.BossMarks), and nothing drawn with the
--- overlay option off
+-- dots bright and later legs faint, where the rings are for other addons (API.BossMarks), nothing drawn with the
+-- overlay option off, and each of Karazhan's stacked floors showing only its own part of the route
 local DN, R = NS.DN, NS.Route
 MOCK.now = 1000000
 MOCK.Fire("ADDON_LOADED", "InstanceGPS")
@@ -60,3 +60,28 @@ r = rings()
 bright, faint = dots()
 print("option off:", next(r) == nil and bright == 0 and faint == 0)
 print("no marks off:", InstanceGPS.API.BossMarks(marks) == 0 and marks[1] == nil)
+
+-- Karazhan's floors are stacked, their map rectangles nested, and none of them is an overview: the leg to Attumen and
+-- his ring show on Servant's Quarters (level 1) only, not on The Guest Chambers (level 4) or Master's Terrace (6)
+DN.opt.mapOverlay = true
+local kara = NS.Instances[532]
+local kp = kara.routes[1].path
+MOCK.inInstance, MOCK.itype, MOCK.instName, MOCK.mapFile = true, kara.type, kara.name, kara.file
+MOCK.level = 1
+MOCK.mx, MOCK.my = DN:WorldToMap(kara, 1, kp[1], kp[2])
+MOCK.Fire("ZONE_CHANGED_NEW_AREA"); MOCK.Tick(1.2)
+local function attumenRing()
+	for _, ring in ipairs(DN.mapStops.rings) do
+		if ring.shown and ring.boss == kara.bosses[1] then return true end
+	end
+	return false
+end
+local shownOn = {}
+for _, level in ipairs({ 1, 4, 6 }) do
+	MOCK.level = level
+	DN:RefreshMap()
+	bright = dots()
+	shownOn[level] = bright > 0 or attumenRing()
+end
+print("karazhan levels:", DN.inst == kara and DN.OverviewLevels(kara) == 0 and shownOn[1] and not shownOn[4]
+	and not shownOn[6], shownOn[1], shownOn[4], shownOn[6])

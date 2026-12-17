@@ -300,6 +300,11 @@ TELEPORT_UNLOCK = {
 
 # Assign map levels from WMO groups + DungeonMapChunk.dbc (the client's method); texture/rectangle guess as fallback.
 USE_WMO_FLOORS = True
+# An overview level (one map of several smaller levels) holds under this share of the spawns its smaller levels hold,
+# and no two of those smaller levels overlap by this share of the lesser one (Naxxramas' wings: 58%; stacked floors
+# from 87%, Karazhan's mostly 100%)
+OVERVIEW_MAX_OWN = 0.1
+OVERVIEW_MAX_STACK = 0.75
 
 # Level points (spawns' map levels, for quest spawns known only by position): yards between kept points on the same
 # levels, a height difference counting LEVEL_HEIGHT_WEIGHT times (the addon's LEVEL_REACH and HEIGHT_WEIGHT match)

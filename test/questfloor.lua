@@ -1,7 +1,7 @@
--- Quest stops on a map with an overview level (run with DN_BEFORE=fixtures/questgps_mock.lua), on Sunken Temple:
--- level 1 shows the whole temple, so the entrance (levels 1 and 2) and the lower ring (1 and 3) share only it. The
--- Atal'ai Haze mobs (Zapper Fuel) live on the lower ring, some 40 yards under the entrance, and the stop must not
--- be put at the entrance.
+-- Quest stops on stacked levels (run with DN_BEFORE=fixtures/questgps_mock.lua), on Sunken Temple: the entrance is
+-- on level 2 and the lower ring on level 3, whose map rectangles both lie inside level 1's. The Atal'ai Haze mobs
+-- (Zapper Fuel) live on the lower ring, some 40 yards under the entrance, and the stop must not be put at the
+-- entrance.
 local DN = NS.DN
 MOCK.now = 1000000
 MOCK.Fire("ADDON_LOADED", "InstanceGPS")
@@ -26,8 +26,8 @@ MOCK.Fire("ZONE_CHANGED_NEW_AREA")
 MOCK.Tick(0.2)
 local stop = DN.questStops[1]
 
--- level 1 is Sunken Temple's overview level, and the entrance's own level is 2
-print("overview:", DN.OverviewLevels(inst) == 2, DN.OverviewLevels(inst), DN.OwnLevels(inst, p[3]))
+-- level 1 is a floor of its own, not an overview, and the entrance is on level 2 alone
+print("entrance level:", DN.OverviewLevels(inst) == 0 and p[3] == 4, DN.OverviewLevels(inst), p[3])
 -- the stop isn't at the entrance, but where the route reaches the haze mobs' own level
 print("not at the entrance:", stop ~= nil and stop.anchor > 1
 	and DN.OnFloor(DN.OwnLevels(inst, p[stop.anchor * 3]), 3), stop and stop.anchor, stop and p[stop.anchor * 3])

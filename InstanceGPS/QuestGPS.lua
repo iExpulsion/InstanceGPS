@@ -105,8 +105,8 @@ local function OtherRoute(inst, route, x, y, z)
 end
 
 -- The spawn nearest the route and the route vertex it's met at, a vertex on another level than the spawn counting
--- OFF_FLOOR further (overview levels left out: Sunken Temple's entrance and its lower ring share only the
--- overview, and a Murk Worm 40 yards under the entrance took the stop there): the first vertex on the nearest one's terms (the spawn's level, or not) within FIRST_PASS of
+-- OFF_FLOOR further (overview levels left out: on Naxxramas' Lower Necropolis every wing shares a level): the first
+-- vertex on the nearest one's terms (the spawn's level, or not) within FIRST_PASS of
 -- the nearest distance. Returns x, y, vertex, distance, the spawn's levels as a mask.
 local function Nearest(inst, route, pts, heights)
 	local p, nearest, nearestSame = route.path, math.huge, false

@@ -95,32 +95,10 @@ function DN.FirstFloor(mask)
 	end
 end
 
-local function Area(r)
-	return math.max(0, r[2] - r[1]) * math.max(0, r[4] - r[3])
-end
-
-local function Overlap(a, b)
-	return Area({ math.max(a[1], b[1]), math.min(a[2], b[2]), math.max(a[3], b[3]), math.min(a[4], b[4]) })
-end
-
--- An instance's overview levels as a mask, the way the build finds them: a level whose map holds most of two or
--- more smaller others' (Sunken Temple's level 1 shows the whole temple). Waypoints there carry the overview's bit as
--- well as their own level's.
+-- An instance's overview levels as a mask, from the build: a level whose map shows several smaller levels at once
+-- (Naxxramas' Lower Necropolis). Waypoints there carry the overview's bit as well as their own level's.
 function DN.OverviewLevels(inst)
-	if not inst.overview then
-		local mask = 0
-		for f, r in pairs(inst.floors or {}) do
-			local n = 0
-			for g, q in pairs(inst.floors) do
-				if g ~= f and Area(q) > 0 and Area(q) < 0.9 * Area(r) and Overlap(r, q) > 0.8 * Area(q) then
-					n = n + 1
-				end
-			end
-			if n >= 2 then mask = mask + 2 ^ f end
-		end
-		inst.overview = mask
-	end
-	return inst.overview
+	return inst.overview or 0
 end
 
 local PACK_ALPHABET, PACK_OFFSET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/", 20000

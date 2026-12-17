@@ -790,23 +790,34 @@ def build(D, fixups, only=None):
             if not locator.ok:
                 report.append('WMOFLOORS-OFF %d %s (coverage %.0f%%)' % (mapid, m[5], locator.coverage * 100))
                 locator = None
-        # overview levels (a rectangle holding most of two or more smaller levels) show everything; levels
-        # sharing one rectangle (all seven of Blackrock Spire's) are ordinary levels
+        # overview levels (Naxxramas' Lower Necropolis) show everything: a rectangle holding most of two or more
+        # smaller levels lying side by side, which the game itself places next to no spawns on. Levels sharing one
+        # rectangle (all seven of Blackrock Spire's) are ordinary levels, and so are stacked floors whose rectangles
+        # nest (Karazhan's: its sparse Master's Terrace holds few spawns, but the floors it holds lie over each other).
         def area(r):
             return max(0.0, r[1] - r[0]) * max(0.0, r[3] - r[2])
 
         def overlap(a, b):
             return area((max(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), min(a[3], b[3])))
-        overview = {f for f, r in floors.items()
-                    if sum(1 for g, q in floors.items() if g != f and 0 < area(q) < 0.9 * area(r)
-                           and overlap(r, q) > 0.8 * area(q)) >= 2}
+        nested = {f: [g for g, q in floors.items() if g != f and 0 < area(q) < 0.9 * area(r)
+                      and overlap(r, q) > 0.8 * area(q)] for f, r in floors.items()}
+        overview = set()
+        if locator is not None and any(len(g) >= 2 for g in nested.values()):
+            placed = collections.Counter(locator.floor(s[10], s[11], s[12]) for s in spawns)
+            overview = {f for f, g in nested.items()
+                        if len(g) >= 2 and placed[f] < cfg.OVERVIEW_MAX_OWN * sum(placed[k] for k in g)
+                        and all(overlap(floors[a], floors[b]) < cfg.OVERVIEW_MAX_STACK
+                                * min(area(floors[a]), area(floors[b])) for a, b in itertools.combinations(g, 2))}
+        if overview:
+            report.append('OVERVIEW %d %s levels %s' % (mapid, m[5], ', '.join(map(str, sorted(overview)))))
 
         def floor_of(p):
             if not floors:
                 return 1
             if locator is not None:
                 f = locator.floor(p[0], p[1], p[2])
-                if f is not None and f in floors:
+                r = floors.get(f)
+                if r is not None and r[0] - 5 <= p[1] <= r[1] + 5 and r[2] - 5 <= p[0] <= r[3] + 5:
                     bits = 1 << f
                     for o in overview:
                         r = floors[o]
@@ -1001,7 +1012,7 @@ def build(D, fixups, only=None):
         inst = {
             'map': mapid, 'name': m[5], 'type': 'raid' if m[2] == 2 else 'party', 'mapSource': map_source,
             'file': wma[3] if wma else None, 'area': (wma[0] + 1) if wma else None,
-            'floors': floors, 'bosses': [], 'routes': [],
+            'floors': floors, 'overview': sum(1 << f for f in overview), 'bosses': [], 'routes': [],
         }
         for b in blist:
             e = {'name': b['name'], 'id': b['ids'][0], 'diff': b['diff'], 'npcs': b['npcs']}
@@ -1268,6 +1279,8 @@ def write_lua(out, path, head=None, open_line='ns.Instances = {', close_line='}'
         L.append('  %sfloors={%s},' % ('terrain=true, ' if terrain else '',
                                        ', '.join('[%d]={%s}' % (f, ','.join(f1(v) for v in r))
                                                  for f, r in sorted(I['floors'].items()))))
+        if I.get('overview'):
+            L.append('  overview=%d,' % I['overview'])
         L.append('  bosses={')
         for b in I['bosses']:
             parts = ['name=%s' % lua_str(b['name']), 'id=%d' % b['id'], 'diff=%d' % b['diff']]
