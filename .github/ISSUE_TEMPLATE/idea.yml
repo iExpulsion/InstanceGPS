@@ -1,0 +1,11 @@
+name: Idea
+description: Something you'd like InstanceGPS to do.
+labels: [Enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: The Idea
+      description: What you'd like, and what it would help with.
+    validations:
+      required: true

@@ -1,0 +1,42 @@
+name: Bug Report
+description: "Something InstanceGPS gets wrong: the route, the arrow, a boss, the tracker or an error."
+labels: [Bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: InstanceGPS Version
+      description: From the AddOns list or the release zip's name.
+    validations:
+      required: true
+  - type: input
+    id: module
+    attributes:
+      label: Server Module
+      description: The server module you run with it and its version, if any.
+      placeholder: None
+  - type: input
+    id: instance
+    attributes:
+      label: Instance
+      description: The dungeon or raid, its difficulty, and the boss or spot it happened at.
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What Happened
+      description: What you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: error
+    attributes:
+      label: Lua Error
+      description: The full error text, if there was one.
+      render: text
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots
+      description: Drag images here. A screenshot of the map or the arrow helps most. For a wrong path, `/igps record` can record the way you walked; paste its export here.
