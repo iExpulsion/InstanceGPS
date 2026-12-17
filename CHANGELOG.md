@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.10.1
+
+### Fixes
+
+- **World Map Levels:** in instances whose map levels are stacked floors, the route and boss rings showed on the other
+  levels too. Each level now shows only its own part of the route and its own bosses. Karazhan was the worst case;
+  Shadowfang Keep, Sunken Temple, Scholomance, Temple of Ahn'Qiraj, Black Temple, The Oculus, Ulduar and Icecrown
+  Citadel are fixed too.
+- **Outdoor Stretches:** where the route leaves a building, as on Karazhan's climb up the outside of the tower from
+  the stables, its dots showed on several map levels at once. They now show on one level, or on the instance's outdoor
+  map where it has one (Ulduar, The Sunwell).
+
 ## 1.10.0
 
 ### Navigation
