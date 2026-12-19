@@ -1,5 +1,7 @@
 # InstanceGPS
 
+![InstanceGPS: every boss, the shortest way there](docs/images/promo.svg)
+
 A dungeon and raid helper for WoW 3.3.5a, built on AzerothCore's data. InstanceGPS guides you through every Classic, Burning Crusade and Wrath of the Lich King dungeon and raid along the shortest route that visits every boss. It also tracks your boss kills and times your run.
 
 Type `/igps` for the tracker and `/igps help` for every command.
