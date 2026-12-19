@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.10.2
+
+### Coilfang: The Slave Pens
+
+- **Rokmar the Crackler:** The route from Mennu the Betrayer no longer loops back round the south end of the
+  instance. It goes up the walkway onto the bridge and has you jump off its far end into the pool by Rokmar.
+
+### Navigation
+
+- **Shortcut Routes (Experimental):** Shortcuts can now jump into deep water from any height, since the fall does no
+  damage. The Underbog, Serpentshrine Cavern and Gundrak get new shortcuts; Gundrak's are much shorter.
+
 ## 1.10.1
 
 ### Fixes
