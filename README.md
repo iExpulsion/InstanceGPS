@@ -153,6 +153,10 @@ The routes, hints and boss data in `InstanceGPS/Data.lua` are generated from the
 
 Found a route that doesn't work? See [Route Wrong on Your Server?](#route-wrong-on-your-server) above.
 
+## Support
+
+InstanceGPS is free. If it saves you time, you can [sponsor its development](https://github.com/sponsors/iExpulsion).
+
 ## License
 
 GPL-2.0 or later, like AzerothCore, whose data the routes and hints are built from. See [LICENSE](LICENSE).
