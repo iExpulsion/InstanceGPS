@@ -12,6 +12,7 @@ MMAP_HEADER = 56
 VERTS_PER_POLY = 6
 EXT_LINK = 0x8000
 AREA_COST = {1: 1.0, 2: 6.0, 4: 6.0, 8: 1.6}   # ground, magma, slime, water
+WATER = 8
 # The server's navmesh is built for creatures and keeps slopes players can't walk up
 # (around 50 degrees is the limit). Climbing onto steeper ground costs this many times its
 # length: avoided whenever there is another way, still usable when there isn't.
@@ -336,10 +337,10 @@ class NavMesh:
                 self.wall_poly.append(me)
         return len(p.links)
 
-    def drops(self, max_drop, min_drop=2.0, keep=None):
+    def drops(self, max_drop, min_drop=2.0, keep=None, water_max=None):
         """Ledges: (poly, edge middle, landing poly, landing point), Recast coords, for each open edge of a layer
         (walls holds walls and drop-offs alike) with ground min_drop..max_drop below just past it (the highest
-        such). keep: only polys in it, both ends."""
+        such); water polygons count down to water_max. keep: only polys in it, both ends."""
         P = self.polys
         for (a, c), poly in zip(self.walls, self.wall_poly):
             if keep is not None and poly not in keep:
@@ -358,7 +359,8 @@ class NavMesh:
             for j in self.grid.get((int(qx // self.cell), int(qz // self.cell)), ()):
                 if (keep is None or j in keep) and j != poly and self._inside(P[j], qx, qz):
                     h = self._height(P[j], qx, qz)
-                    if my - max_drop <= h <= my - min_drop and (best is None or h > best[0]):
+                    most = max(water_max, max_drop) if water_max and P[j].area == WATER else max_drop
+                    if my - most <= h <= my - min_drop and (best is None or h > best[0]):
                         best = (h, j)
             if best:
                 yield poly, (mx, my, mz), best[1], (qx, best[0], qz)

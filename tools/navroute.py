@@ -73,10 +73,11 @@ class NavRouter:
         """Ledges down (config DROP_*), one hop per ledge and landing polygon pair, the shortest. A ledge whose
         landing is right at another ledge's edge is left out: the two make one longer fall (Ahn'kahet: 13.7 then
         13.5 yd), and their points bunch up for the arrow (Wailing Caverns)."""
-        found = list(self.M.drops(cfg.DROP_MAX))
+        found = list(self.M.drops(cfg.DROP_MAX, water_max=cfg.DROP_WATER_MAX))
         edges = collections.defaultdict(list)
-        for _, edge, _, _ in found:
-            edges[(int(edge[0] // 4), int(edge[2] // 4))].append(edge)
+        for _, edge, _, land in found:
+            if edge[1] - land[1] <= cfg.DROP_MAX:   # a fall on into deep water adds no damage
+                edges[(int(edge[0] // 4), int(edge[2] // 4))].append(edge)
 
         def chained(land):
             gx, gz = int(land[0] // 4), int(land[2] // 4)
@@ -88,7 +89,12 @@ class NavRouter:
                 continue
             wx, wy, _ = navmesh.rc_to_wow(edge)
             # the navmesh has floors but no walls: the collision says whether the way down is open
-            how = V.drop_ok(navmesh.rc_to_wow(edge), navmesh.rc_to_wow(land))
+            # past DROP_MAX only into water deep enough to swim; shallower water lands like ground
+            wet = self.M.polys[j].area == navmesh.WATER
+            how = V.drop_ok(navmesh.rc_to_wow(edge), navmesh.rc_to_wow(land),
+                            cfg.DROP_WATER_DEPTH if wet and edge[1] - land[1] > cfg.DROP_MAX else None)
+            if how and wet and edge[1] - land[1] > cfg.DROP_MAX:
+                how = 'water' if how == 'drop' else how
             if not how or (how == 'jump' and not jumps):
                 walled.add((poly, j))
                 continue
@@ -102,7 +108,7 @@ class NavRouter:
         for (poly, j), ((_, L), edge, land, how) in best.items():
             self.extra[poly][j] = L + cfg.DROP_PENALTY
             self.kind[(poly, j)] = ('bridge', edge, land)
-            self.label[(poly, j)] = cfg.JUMP_DROP_HINT if how == 'jump' else cfg.DROP_HINT
+            self.label[(poly, j)] = {'jump': cfg.JUMP_DROP_HINT, 'water': cfg.WATER_DROP_HINT}.get(how, cfg.DROP_HINT)
             self.drop[(poly, j)] = edge[1] - land[1]
             self.jump[(poly, j)] = how == 'jump'
         return len(best), len(walled)

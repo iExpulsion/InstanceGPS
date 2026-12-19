@@ -226,12 +226,13 @@ class VMap:
             h = ground
         return h
 
-    def drop_ok(self, edge, land):
+    def drop_ok(self, edge, land, depth=None):
         """Whether a ledge the navmesh found (edge middle, landing just past it; WoW coordinates) is a real way down:
         'drop', 'jump' (over something at the edge no higher than JUMP_CLEAR) or False. From half a yard back to 2 yd
         past the edge, a body's height above the edge (or above what's jumped) is clear, and straight down from 1.5 yd
         past it the first floor (collision or terrain) is the landing (no floor between: a wall with a lower room
-        behind it, Scholomance's library over Jandice's room). Errs toward no: a rocky lip sloping off first fails."""
+        behind it, Scholomance's library over Jandice's room). Errs toward no: a rocky lip sloping off first fails.
+        depth: the landing is a water surface, and the first floor down is the bed at least this far under it."""
         nx, ny = land[0] - edge[0], land[1] - edge[1]
         L = math.hypot(nx, ny)
         if L <= 1e-3:
@@ -242,9 +243,14 @@ class VMap:
             return self.clear((edge[0] - 0.5 * nx, edge[1] - 0.5 * ny, edge[2] + h),
                               (edge[0] + 2 * nx, edge[1] + 2 * ny, edge[2] + h))
         x, y = edge[0] + 1.5 * nx, edge[1] + 1.5 * ny
-        floor = self.down(x, y, edge[2] + 1.0, land[2] - 3)
+        if depth is None:
+            floor = self.down(x, y, edge[2] + 1.0, land[2] - 3)
+            lands = floor is not None and abs(floor - land[2]) <= 1.5
+        else:
+            floor = self.down(x, y, edge[2] + 1.0, land[2] - depth - 30)
+            lands = floor is not None and floor <= land[2] - depth
         kind = False
-        if floor is not None and abs(floor - land[2]) <= 1.5:
+        if lands:
             if all(clear(h) for h in (KNEE, 1.0, 1.25, 1.5, BODY)):
                 kind = 'drop'
             elif all(clear(JUMP_CLEAR + h / 4) for h in range(1, int(BODY * 4) + 1)):

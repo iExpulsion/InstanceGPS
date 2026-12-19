@@ -344,6 +344,13 @@ _READY = 'Talk to Barrett Ramsey: "We are ready!" '
 # routes are extra "shortcut" routes for the addon's experimental option; the plain ones stay the default.
 DROP_ROUTES = True
 DROP_MAX = 14.0
+# A fall into water deep enough to swim does no damage at any height (AzerothCore applies fall damage only on
+# MSG_MOVE_FALL_LAND; landing in deep water starts a swim instead), so a ledge over a water polygon may be up to
+# DROP_WATER_MAX high, with at least DROP_WATER_DEPTH yards of water under the surface in the collision. The depth
+# the client needs to swim rather than land is a guess, kept on the deep side.
+DROP_WATER_MAX = 60.0
+DROP_WATER_DEPTH = 3.0
+WATER_DROP_HINT = 'Jump down into the water'
 DROP_PENALTY = 40.0
 DROP_HINT = 'Drop down the ledge'
 JUMP_DROP_HINT = 'Jump over the edge and drop down'
@@ -364,6 +371,11 @@ WALK_LINKS = {
         # Rotgrip's pool (-196) lies under the shore on Theradras' level (-128), which the navmesh
         # joins to it only through the tunnels east; jump in from above his spawn
         ((40.7, -51.1, -127.8), (42.1, -60.0, -196.4), True, 'Jump down into the water'),
+    ],
+    547: [
+        # The Slave Pens: from Mennu the walkway climbs onto the high bridge over the central structure; its south-east
+        # arm ends ~47 yd over the pool on Rokmar's side (seen in game). The navmesh only goes round the far south end
+        ((-186.0, -412.0, 55.8), (-192.0, -412.0, 8.4), True, 'Jump down into the water'),
     ],
     576: [
         # The Nexus: the ramp up behind Ormorok ends at a ledge right over the corridor to Keristrasza, about 18.5 yd
