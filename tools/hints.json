@@ -2337,7 +2337,7 @@
    "map": 556,
    "before": "Darkweaver Syth",
    "after": "Talon King Ikiss",
-   "source": "instance_sethekk_halls.cpp doorData: GO_IKISS_DOOR 183398 PASSAGE on Ikiss (door at 44.8,150.7)"
+   "source": "the way to Ikiss is up the stairs west of Syth; GO_IKISS_DOOR 183398 (44.8,150.7) is his exit door, PASSAGE on Ikiss (config.DOORS)"
   },
   {
    "map": 585,

@@ -17,7 +17,7 @@ class NavRouter:
         self.raw_tele = []                           # teleports whose destination is off the navmesh
         self.req = {}                                # (a, b) -> bosses that must be dead to use it
         self.label = {}                              # (a, b) -> arrow hint for this teleport
-        self.door = {}                               # poly -> bosses that must be dead to walk through
+        self.door = {}                               # (a, b) link -> bosses that must be dead to walk through
         self.drop = {}                               # (a, b) -> yards down, for ledge hops (add_drops)
         self.jump = {}                               # (a, b) -> whether that hop jumps something at the edge first
         self.used_drops = set()                      # the ones a route took, for the report
@@ -114,15 +114,22 @@ class NavRouter:
         return len(best), len(walled)
 
     def add_door(self, pos, radius, req):
-        """A door that opens when `req` bosses are dead: close the navmesh polygons in it until then. req None: a
-        door no kill opens (a key or Lockpicking does), closed for good."""
+        """A door that opens when `req` bosses are dead: close the navmesh links whose shared edge passes within
+        `radius` of it until then. req None: a door no kill opens (a key or Lockpicking does), closed for good."""
         rc = navmesh.wow_to_rc(pos)
-        shut = [i for i, p in enumerate(self.M.polys)
-                if math.hypot(p.center[0] - rc[0], p.center[2] - rc[2]) <= radius and abs(p.center[1] - rc[1]) < 4]
-        if not shut:
-            self.report.append('DOOR-UNPLACED %s %s' % (self.tag, pos))
-        for i in shut:
-            self.door[i] = frozenset([None]) if req is None else frozenset(req)
+        shut = frozenset([None]) if req is None else frozenset(req)
+        closed = 0
+        for i, p in enumerate(self.M.polys):
+            for j, (a, c) in p.links.items():
+                dx, dz = c[0] - a[0], c[2] - a[2]
+                L2 = dx * dx + dz * dz
+                t = 0 if L2 == 0 else max(0, min(1, ((rc[0] - a[0]) * dx + (rc[2] - a[2]) * dz) / L2))
+                q = (a[0] + t * dx, a[1] + t * (c[1] - a[1]), a[2] + t * dz)
+                if math.hypot(q[0] - rc[0], q[2] - rc[2]) <= radius and abs(q[1] - rc[1]) < 4:
+                    self.door[(i, j)] = self.door[(j, i)] = shut
+                    closed += 1
+        self.report.append('DOOR %s %s %d links' % (self.tag, pos, closed) if closed else
+                           'DOOR-UNPLACED %s %s' % (self.tag, pos))
 
     def dijkstra(self, src, killed=None):
         """killed: boss names already dead; None means every teleporter and door is open."""
@@ -135,7 +142,7 @@ class NavRouter:
             if d > dist.get(u, 1e18):
                 continue
             for v in M.polys[u].links:
-                if killed is not None and v in self.door and not self.door[v] <= killed:
+                if killed is not None and (u, v) in self.door and not self.door[(u, v)] <= killed:
                     continue
                 nd = d + M.cost(u, v)
                 if nd < dist.get(v, 1e18):

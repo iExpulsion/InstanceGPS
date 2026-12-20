@@ -222,6 +222,9 @@ POSITIONS = {
 DOORS = {
     # Blackrock Spire: the stadium's exit portcullis (GO 175186, DoorData PASSAGE on Rend)
     229: [((93.0, -435.6, 111.0), 6.0, ['Warchief Rend Blackhand'])],
+    # Sethekk Halls: Ikiss's exit door (GO 183398, DoorData PASSAGE on Ikiss) on the lower floor; the way to
+    # him is up the stairs past Syth
+    556: [((44.77, 150.72, 0.0), 6.0, ['Talon King Ikiss'])],
 }
 
 # Floors the navmesh lacks because they're game objects: {map: [((x, y), radius, z)]}, added as a
