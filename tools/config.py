@@ -225,6 +225,9 @@ DOORS = {
     # Sethekk Halls: Ikiss's exit door (GO 183398, DoorData PASSAGE on Ikiss) on the lower floor; the way to
     # him is up the stairs past Syth
     556: [((44.77, 150.72, 0.0), 6.0, ['Talon King Ikiss'])],
+    # Shattered Halls: Nethekurse's front chamber door (GO 182539, lock 1662, DoorData PASSAGE on him) opens early
+    # only to Lockpicking; everyone else goes through the Sewer (WALK_LINKS)
+    540: [((141.5, 266.4, -11.6), 6.0, ['Grand Warlock Nethekurse'])],
 }
 
 # Floors the navmesh lacks because they're game objects: {map: [((x, y), radius, z)]}, added as a
@@ -379,6 +382,11 @@ WALK_LINKS = {
         # The Slave Pens: from Mennu the walkway climbs onto the high bridge over the central structure; its south-east
         # arm ends ~47 yd over the pool on Rokmar's side (seen in game). The navmesh only goes round the far south end
         ((-186.0, -412.0, 55.8), (-192.0, -412.0, 8.4), True, 'Jump down into the water'),
+    ],
+    540: [
+        # The Shattered Halls: Nethekurse's front door stays shut until he dies (DOORS); the way in is down into the
+        # Sewer at the end of the Hall of the Fathers (~28 yd), along it and up its ramp into his room (user, 2026-12-20)
+        ((123.1, 248.3, -16.7), (120.4, 252.6, -45.1), True, 'Jump down into the Sewer'),
     ],
     576: [
         # The Nexus: the ramp up behind Ormorok ends at a ledge right over the corridor to Keristrasza, about 18.5 yd
