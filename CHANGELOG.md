@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.10.3
+
+### Auchindoun: Sethekk Halls
+
+- **Talon King Ikiss:** The route from Darkweaver Syth no longer leads to Ikiss's door, which stays shut until he
+  dies. It now takes the stairway up past Syth and round to Ikiss. On Heroic, Anzu now comes before Ikiss, since the
+  new way passes his summoning spot.
+
+### Hellfire Citadel: The Shattered Halls
+
+- **Grand Warlock Nethekurse:** The route no longer goes through his locked chamber door. It has you jump down into
+  the Sewer at the end of the Hall of the Fathers and follow it up into his room. The fall costs about a quarter of
+  your health.
+
+### Navigation
+
+- **Shortcut Routes (Experimental):** Shortcuts can now drop from up to 30 yards, which costs at most about 30% of
+  your health, and the arrow says how much a drop will cost. Sunken Temple, Dire Maul East, Blackrock Depths,
+  Blackrock Spire, Gnomeregan, Ulduar, Naxxramas and several more get new shortcuts, and others are shorter, Dire
+  Maul West by far.
+
 ## 1.10.2
 
 ### Coilfang: The Slave Pens
