@@ -343,13 +343,16 @@ _READY = 'Talk to Barrett Ramsey: "We are ready!" '
 # one-way hops for the router, each costing its length plus DROP_PENALTY yards, so a route only jumps where that
 # saves a lot. The navmesh can't tell a ledge from a railing too high to jump: each drop a route takes gets
 # DROP_HINT and a DROP-USED report line, and one found wrong in game goes in NO_DROPS {map: [(x, y, radius)]}.
-# DROP_MAX stays under fall damage (the Pit of Fangs' ~13 yd ledge in Wailing Caverns does none).
+# Fall damage (Player::HandleFall) is 0.018 * height - 0.2426 of max health: none to 13.5 yd, lethal at 69 yd.
+# DROP_MAX = 30 costs at most ~30%; a drop over FALL_SAFE adds the cost to its hint (DROP_HINT_HURT).
 # The navmesh has no walls, so a wall with a lower room behind it reads as a ledge (Scholomance's library, "12.9 yd"
 # into Jandice's room): each drop is checked against the collision (vmaps.VMap.drop_ok) and the terrain, and none
 # without the collision. Something at the edge low enough to jump (vmaps.JUMP_CLEAR) gets JUMP_DROP_HINT. Drop
 # routes are extra "shortcut" routes for the addon's experimental option; the plain ones stay the default.
 DROP_ROUTES = True
-DROP_MAX = 14.0
+DROP_MAX = 30.0
+FALL_SAFE = 13.48
+DROP_CHAIN_MAX = 40.0   # a landing at another ledge's edge: the two falls together, if one slides on (~48%)
 # A fall into water deep enough to swim does no damage at any height (AzerothCore applies fall damage only on
 # MSG_MOVE_FALL_LAND; landing in deep water starts a swim instead), so a ledge over a water polygon may be up to
 # DROP_WATER_MAX high, with at least DROP_WATER_DEPTH yards of water under the surface in the collision. The depth
@@ -360,6 +363,7 @@ WATER_DROP_HINT = 'Jump down into the water'
 DROP_PENALTY = 40.0
 DROP_HINT = 'Drop down the ledge'
 JUMP_DROP_HINT = 'Jump over the edge and drop down'
+DROP_HINT_HURT = '%s (costs about %d%% of your health)'
 NO_DROPS = {}
 
 WALK_LINKS = {
@@ -375,7 +379,8 @@ WALK_LINKS = {
         # 34 yd below; the navmesh only gets down by the long way round the west shore
         ((472.5, 20.7, -96.1), (466.0, 21.7, -130.5), True, 'Jump down into the lake'),
         # Rotgrip's pool (-196) lies under the shore on Theradras' level (-128), which the navmesh
-        # joins to it only through the tunnels east; jump in from above his spawn
+        # joins to it only through the tunnels east; jump in from above his spawn (no damage: deep water; maybe not
+        # Blizzard's way, but the only sensible one, user 2026-12-20)
         ((40.7, -51.1, -127.8), (42.1, -60.0, -196.4), True, 'Jump down into the water'),
     ],
     547: [
@@ -415,6 +420,10 @@ WALK_LINKS = {
         (_BARRETT, (559.2, 90.6, 141.7), True, None, 5.0),
     ],
 }
+
+# Hand-placed links for Shortcut Routes only (the drops pass): same format as WALK_LINKS. Shortcuts are for cuts off
+# the usual course and risky drops; any link that's good to take, intended or not, goes in WALK_LINKS.
+SHORTCUT_LINKS = {}
 
 # Encounter names the client's DungeonEncounter.dbc misspells
 BOSS_RENAME = {

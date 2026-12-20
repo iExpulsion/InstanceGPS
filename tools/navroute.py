@@ -71,30 +71,35 @@ class NavRouter:
 
     def add_drops(self, mapid, V, jumps=True):
         """Ledges down (config DROP_*), one hop per ledge and landing polygon pair, the shortest. A ledge whose
-        landing is right at another ledge's edge is left out: the two make one longer fall (Ahn'kahet: 13.7 then
-        13.5 yd), and their points bunch up for the arrow (Wailing Caverns)."""
+        landing is right at another ledge's edge is left out when that ledge is a safe one (their points bunch up
+        for the arrow, Wailing Caverns) or a slide over it would make one fall past DROP_CHAIN_MAX onto ground."""
         found = list(self.M.drops(cfg.DROP_MAX, water_max=cfg.DROP_WATER_MAX))
         edges = collections.defaultdict(list)
         for _, edge, _, land in found:
             if edge[1] - land[1] <= cfg.DROP_MAX:   # a fall on into deep water adds no damage
-                edges[(int(edge[0] // 4), int(edge[2] // 4))].append(edge)
+                edges[(int(edge[0] // 4), int(edge[2] // 4))].append((edge, edge[1] - land[1]))
 
-        def chained(land):
+        def chained(land, h, wet):
             gx, gz = int(land[0] // 4), int(land[2] // 4)
             return any(math.hypot(e[0] - land[0], e[2] - land[2]) <= 4 and abs(e[1] - land[1]) <= 2
-                       for i in (-1, 0, 1) for k in (-1, 0, 1) for e in edges.get((gx + i, gz + k), ()))
-        best, walled = {}, set()
+                       and (he <= cfg.FALL_SAFE or (not wet and h + he > cfg.DROP_CHAIN_MAX))
+                       for i in (-1, 0, 1) for k in (-1, 0, 1) for e, he in edges.get((gx + i, gz + k), ()))
+        best, walled, swim = {}, set(), {}
         for poly, edge, j, land in found:
-            if chained(land):
+            if chained(land, edge[1] - land[1], self.M.polys[j].area == navmesh.WATER):
                 continue
             wx, wy, _ = navmesh.rc_to_wow(edge)
             # the navmesh has floors but no walls: the collision says whether the way down is open
-            # past DROP_MAX only into water deep enough to swim; shallower water lands like ground
+            # into water deep enough to swim at any height up to DROP_WATER_MAX; shallower water lands like ground
+            # (under DROP_MAX): the ground test wants the bed at the surface, so deep water is tested first
             wet = self.M.polys[j].area == navmesh.WATER
-            how = V.drop_ok(navmesh.rc_to_wow(edge), navmesh.rc_to_wow(land),
-                            cfg.DROP_WATER_DEPTH if wet and edge[1] - land[1] > cfg.DROP_MAX else None)
-            if how and wet and edge[1] - land[1] > cfg.DROP_MAX:
+            ew, lw = navmesh.rc_to_wow(edge), navmesh.rc_to_wow(land)
+            how = V.drop_ok(ew, lw, cfg.DROP_WATER_DEPTH) if wet else None
+            if how:
                 how = 'water' if how == 'drop' else how
+                swim[(poly, j)] = True
+            elif edge[1] - land[1] <= cfg.DROP_MAX:
+                how = V.drop_ok(ew, lw)
             if not how or (how == 'jump' and not jumps):
                 walled.add((poly, j))
                 continue
@@ -108,8 +113,12 @@ class NavRouter:
         for (poly, j), ((_, L), edge, land, how) in best.items():
             self.extra[poly][j] = L + cfg.DROP_PENALTY
             self.kind[(poly, j)] = ('bridge', edge, land)
-            self.label[(poly, j)] = {'jump': cfg.JUMP_DROP_HINT, 'water': cfg.WATER_DROP_HINT}.get(how, cfg.DROP_HINT)
-            self.drop[(poly, j)] = edge[1] - land[1]
+            h = edge[1] - land[1]
+            hint = {'jump': cfg.JUMP_DROP_HINT, 'water': cfg.WATER_DROP_HINT}.get(how, cfg.DROP_HINT)
+            if not swim.get((poly, j)) and h > cfg.FALL_SAFE:
+                hint = cfg.DROP_HINT_HURT % (hint, max(1, round((0.018 * h - 0.2426) * 100)))
+            self.label[(poly, j)] = hint
+            self.drop[(poly, j)] = h
             self.jump[(poly, j)] = how == 'jump'
         return len(best), len(walled)
 
@@ -322,7 +331,7 @@ def nav_routes(M, mapid, m, routes_in, blist, go_by_map, got, report, order_boss
         located = [located[k] for k in keep]
         if spoly is None or not bl:
             continue
-        for link in cfg.WALK_LINKS.get(mapid, []):
+        for link in cfg.WALK_LINKS.get(mapid, []) + (cfg.SHORTCUT_LINKS.get(mapid, []) if drops else []):
             R0.add_walk(*link)
         # bosses reached through a place first (an escort that summons them)
         via = {}   # boss index -> [(poly, point, hint)] to pass first

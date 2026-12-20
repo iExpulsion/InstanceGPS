@@ -13,7 +13,7 @@ MOCK.Fire("PLAYER_ENTERING_WORLD"); MOCK.Tick(0.2)
 
 local function hasDrop(route)
 	for _, t in pairs(route.hints or {}) do
-		if t == "Drop down the ledge" then return true end
+		if type(t) == "string" and t:find("^Drop down the ledge") then return true end
 	end
 	return false
 end

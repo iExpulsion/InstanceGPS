@@ -355,15 +355,16 @@ class NavMesh:
             if (pc[0] - mx) * nx + (pc[2] - mz) * nz > 0:
                 nx, nz = -nx, -nz
             qx, qz = mx + nx * 1.5, mz + nz * 1.5
-            best = None
+            best = {}   # the highest landing on ground and in water apart: a ground ledge over a pool mustn't hide it
             for j in self.grid.get((int(qx // self.cell), int(qz // self.cell)), ()):
                 if (keep is None or j in keep) and j != poly and self._inside(P[j], qx, qz):
                     h = self._height(P[j], qx, qz)
-                    most = max(water_max, max_drop) if water_max and P[j].area == WATER else max_drop
-                    if my - most <= h <= my - min_drop and (best is None or h > best[0]):
-                        best = (h, j)
-            if best:
-                yield poly, (mx, my, mz), best[1], (qx, best[0], qz)
+                    wet = bool(water_max) and P[j].area == WATER
+                    most = max(water_max, max_drop) if wet else max_drop
+                    if my - most <= h <= my - min_drop and (wet not in best or h > best[wet][0]):
+                        best[wet] = (h, j)
+            for h, j in best.values():
+                yield poly, (mx, my, mz), j, (qx, h, qz)
 
     def neighbours(self, i):
         return self.polys[i].links
